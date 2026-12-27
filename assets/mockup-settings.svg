@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 620" width="360" height="620" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif">
+  <rect width="360" height="620" rx="28" fill="#090d14" stroke="#334155" stroke-width="1.5"/>
+  <text x="24" y="40" fill="#e5edf8" font-size="16" font-weight="800">&#x2699; Settings</text>
+  <rect x="278" y="20" width="66" height="26" rx="8" fill="#161f2e" stroke="#334155"/>
+  <text x="311" y="37" text-anchor="middle" fill="#cbd5e1" font-size="11" font-weight="600">&#x2190; Back</text>
+
+  <!-- Card 1: Caching -->
+  <rect x="14" y="58" width="332" height="156" rx="14" fill="#111824" stroke="#1e293b"/>
+  <text x="28" y="80" fill="#64748b" font-size="9.5" font-weight="700">LOG CACHING &amp; DISPLAY</text>
+  <text x="28" y="108" fill="#e5edf8" font-size="12" font-weight="600">Stats &amp; Summary Cache</text>
+  <rect x="292" y="94" width="38" height="20" rx="10" fill="#0ea5e9"/>
+  <circle cx="320" cy="104" r="7.5" fill="#fff"/>
+  <text x="28" y="142" fill="#e5edf8" font-size="12" font-weight="600">Persistent Fast-Format Log</text>
+  <rect x="292" y="128" width="38" height="20" rx="10" fill="#0ea5e9"/>
+  <circle cx="320" cy="138" r="7.5" fill="#fff"/>
+  <text x="28" y="176" fill="#e5edf8" font-size="12" font-weight="600">Limit to Top 150 IPs</text>
+  <text x="28" y="192" fill="#64748b" font-size="9.5">Off = browse &amp; search all IPs in pages of 20</text>
+  <rect x="292" y="164" width="38" height="20" rx="10" fill="#334155"/>
+  <circle cx="302" cy="174" r="7.5" fill="#cbd5e1"/>
+
+  <!-- Card 2: AbuseIPDB -->
+  <rect x="14" y="228" width="332" height="106" rx="14" fill="#111824" stroke="#1e293b"/>
+  <text x="28" y="250" fill="#64748b" font-size="9.5" font-weight="700">ABUSEIPDB API</text>
+  <rect x="262" y="236" width="68" height="18" rx="9" fill="#0d2b24" stroke="#34d399" stroke-opacity="0.45"/>
+  <text x="296" y="248.5" text-anchor="middle" fill="#34d399" font-size="9" font-weight="700">&#x2022;&#x2022;&#x2022;&#x2022;9f2a</text>
+  <text x="28" y="282" fill="#e5edf8" font-size="12" font-weight="600">Auto-scan new IPs</text>
+  <text x="28" y="300" fill="#64748b" font-size="9.5">Shares cache with manual checks (max 800/day)</text>
+  <rect x="292" y="270" width="38" height="20" rx="10" fill="#0ea5e9"/>
+  <circle cx="320" cy="280" r="7.5" fill="#fff"/>
+  <text x="28" y="320" fill="#38bdf8" font-size="10" font-family="monospace">Cached: 142 IPs &#x2022; Today: 18/800</text>
+
+  <!-- Card 3: Whitelist -->
+  <rect x="14" y="348" width="332" height="142" rx="14" fill="#111824" stroke="#1e293b"/>
+  <text x="28" y="370" fill="#64748b" font-size="9.5" font-weight="700">KILL-SWITCH WHITELIST</text>
+  <text x="28" y="392" fill="#cbd5e1" font-size="10.5" font-weight="600">Exact IP Whitelist</text>
+  <rect x="28" y="400" width="120" height="24" rx="7" fill="#090d14" stroke="#334155"/>
+  <text x="88" y="416" text-anchor="middle" fill="#e5edf8" font-size="10.5" font-family="monospace">198.51.100.7  &#x00D7;</text>
+  <line x1="28" y1="438" x2="332" y2="438" stroke="#1e293b"/>
+  <text x="28" y="458" fill="#e5edf8" font-size="11.5" font-weight="600">ISP / ASN Whitelist (Opt-in)</text>
+  <text x="28" y="474" fill="#64748b" font-size="9.5">Off by default &#x2022; full ISP name or AS64496</text>
+  <rect x="292" y="447" width="38" height="20" rx="10" fill="#334155"/>
+  <circle cx="302" cy="457" r="7.5" fill="#cbd5e1"/>
+
+  <!-- Card 4: Firewall -->
+  <rect x="14" y="504" width="332" height="96" rx="14" fill="#111824" stroke="#1e293b"/>
+  <text x="28" y="526" fill="#64748b" font-size="9.5" font-weight="700">BLOCKED IPS (FIREWALL)</text>
+  <rect x="304" y="512" width="26" height="18" rx="9" fill="#351923" stroke="#f43f5e" stroke-opacity="0.5"/>
+  <text x="317" y="524.5" text-anchor="middle" fill="#fda4af" font-size="9.5" font-weight="700">2</text>
+  <rect x="28" y="540" width="124" height="24" rx="7" fill="#090d14" stroke="#f43f5e" stroke-opacity="0.4"/>
+  <text x="90" y="556" text-anchor="middle" fill="#fda4af" font-size="10.5" font-family="monospace">203.0.113.42  &#x00D7;</text>
+  <rect x="160" y="540" width="118" height="24" rx="7" fill="#090d14" stroke="#f43f5e" stroke-opacity="0.4"/>
+  <text x="219" y="556" text-anchor="middle" fill="#fda4af" font-size="10.5" font-family="monospace">192.0.2.99  &#x00D7;</text>
+  <text x="28" y="584" fill="#64748b" font-size="9.5">Persistent iptables / ip6tables DROP rules (restored on boot)</text>
+</svg>

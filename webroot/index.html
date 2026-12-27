@@ -1,0 +1,4028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>VD Dropbear Auth Logger</title>
+<style>
+  :root {
+    --bg: #090d14;
+    --bg-elev: #111824;
+    --bg-elev-2: #162031;
+    --bg-input: #0c121c;
+    --border: rgba(148, 163, 184, 0.14);
+    --border-strong: rgba(148, 163, 184, 0.24);
+    --text: #e8eef7;
+    --text-dim: #a3b1c6;
+    --muted: #6e7f98;
+    --cyan: #38bdf8;
+    --cyan-soft: rgba(56, 189, 248, 0.14);
+    --green: #34d399;
+    --green-soft: rgba(52, 211, 153, 0.14);
+    --red: #fb7185;
+    --red-soft: rgba(251, 113, 133, 0.15);
+    --amber: #fbbf24;
+    --amber-soft: rgba(251, 191, 36, 0.14);
+    --violet: #a78bfa;
+    --violet-soft: rgba(167, 139, 250, 0.14);
+    --radius: 14px;
+    --radius-sm: 10px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    min-height: 100%;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    font-size: 13.5px;
+    line-height: 1.4;
+  }
+
+  body {
+    padding-bottom: 44px;
+    background-image:
+      radial-gradient(ellipse 80% 340px at 50% 0%, rgba(56, 189, 248, 0.11), transparent 70%),
+      radial-gradient(ellipse 60% 280px at 95% 40px, rgba(167, 139, 250, 0.08), transparent 65%);
+    background-repeat: no-repeat;
+  }
+
+  /* Sticky Header (opaque + promoted layer for smooth WebView scroll) */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px;
+    background: #090d14;
+    border-bottom: 1px solid var(--border);
+    transform: translateZ(0);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+  .brand-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(167, 139, 250, 0.16));
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--cyan);
+    flex-shrink: 0;
+  }
+  .brand-text { min-width: 0; }
+  .brand-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+  .brand-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 1px;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--muted);
+    display: inline-block;
+    flex-shrink: 0;
+    transition: background 0.25s, box-shadow 0.25s;
+  }
+  .dot.online {
+    background: var(--green);
+    animation: pulse 2.2s ease-in-out infinite;
+    will-change: opacity, transform;
+  }
+  .dot.offline {
+    background: var(--red);
+    box-shadow: 0 0 8px rgba(251, 113, 133, 0.65);
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.86); }
+  }
+  .size-pill {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--cyan);
+    background: var(--cyan-soft);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    padding: 1px 6px;
+    border-radius: 999px;
+  }
+  .poll-label {
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .actions { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+
+  button, select, input[type="search"] {
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--text);
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    outline: none;
+    transition: background 0.15s, border-color 0.15s, transform 0.08s;
+  }
+  button, select {
+    padding: 6px 10px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+  button:active { transform: scale(0.96); }
+  button.icon-only { padding: 6px 8px; }
+  button.primary {
+    background: linear-gradient(180deg, #0ea5e9, #0284c7);
+    border-color: rgba(56, 189, 248, 0.5);
+    color: #fff;
+  }
+  button.live-on {
+    background: var(--green-soft);
+    border-color: rgba(52, 211, 153, 0.45);
+    color: var(--green);
+  }
+  button.danger {
+    border-color: rgba(251, 113, 133, 0.35);
+    color: var(--red);
+  }
+  button.danger-confirm {
+    background: rgba(251, 113, 133, 0.25);
+    border-color: var(--red);
+    color: #fff;
+  }
+  button.arm-btn {
+    background: var(--red-soft);
+    border-color: rgba(251, 113, 133, 0.5);
+    color: var(--red);
+  }
+  button.disarm-btn {
+    background: var(--green-soft);
+    border-color: rgba(52, 211, 153, 0.5);
+    color: var(--green);
+  }
+  select:focus, input[type="search"]:focus { border-color: rgba(56, 189, 248, 0.55); }
+
+  main { padding: 12px 14px 0; max-width: 780px; margin: 0 auto; }
+
+  /* Pending Shutdown Alert */
+  .pending-bar {
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 13px;
+    margin-bottom: 12px;
+    border-radius: var(--radius);
+    background: linear-gradient(90deg, rgba(251, 113, 133, 0.24), rgba(251, 113, 133, 0.12));
+    border: 1px solid rgba(251, 113, 133, 0.7);
+    box-shadow: 0 0 24px rgba(251, 113, 133, 0.18);
+  }
+  .pending-title { font-size: 13px; font-weight: 800; color: #fff; }
+  .pending-sub { font-size: 11px; color: #fecdd3; margin-top: 2px; font-family: var(--mono); }
+
+  /* Stats Grid */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  @media (max-width: 390px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+  }
+  .stat {
+    position: relative;
+    overflow: hidden;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 11px 10px 10px;
+  }
+  .stat::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--stat-color, var(--cyan));
+    opacity: 0.75;
+  }
+  .stat.s-conn { --stat-color: var(--cyan); }
+  .stat.s-ips  { --stat-color: var(--violet); }
+  .stat.s-fail { --stat-color: var(--red); }
+  .stat.s-ok   { --stat-color: var(--green); }
+  .stat .num {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--stat-color);
+    font-variant-numeric: tabular-nums;
+  }
+  .stat .lbl {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-top: 4px;
+  }
+
+  /* Kill-Switch Card */
+  .ks-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 13px;
+    margin-bottom: 12px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .ks-bar.armed {
+    background: linear-gradient(135deg, rgba(251, 113, 133, 0.12), rgba(17, 24, 36, 0.95));
+    border-color: rgba(251, 113, 133, 0.55);
+  }
+  .ks-info { min-width: 0; }
+  .ks-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  .ks-pill {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    padding: 2px 7px;
+    border-radius: 999px;
+    text-transform: uppercase;
+  }
+  .ks-pill.off { background: var(--green-soft); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.35); }
+  .ks-pill.on  { background: var(--red-soft); color: var(--red); border: 1px solid rgba(251, 113, 133, 0.45); }
+  .ks-sub { font-size: 11px; color: var(--text-dim); margin-top: 3px; }
+  .ks-btns { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+
+  /* Tabs */
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 4px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 12px;
+  }
+  .tab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 8px 6px;
+    border-radius: 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+    user-select: none;
+  }
+  .tab.active {
+    background: var(--bg-elev-2);
+    color: var(--cyan);
+    box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.3);
+  }
+  .tab-count {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.14);
+    color: var(--text-dim);
+  }
+  .tab.active .tab-count {
+    background: var(--cyan-soft);
+    color: var(--cyan);
+  }
+
+  /* Toolbar */
+  .toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .search-wrap svg {
+    position: absolute;
+    left: 11px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  input[type="search"] {
+    width: 100%;
+    padding: 9px 12px 9px 34px;
+    background: var(--bg-input);
+    font-size: 12.5px;
+  }
+  input[type="search"]::placeholder { color: var(--muted); }
+  .filter-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill {
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-dim);
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+  }
+  .pill.active {
+    background: var(--cyan-soft);
+    border-color: rgba(56, 189, 248, 0.45);
+    color: var(--cyan);
+  }
+  .pill.ok.active   { background: var(--green-soft); border-color: rgba(52, 211, 153, 0.45); color: var(--green); }
+  .pill.fail.active { background: var(--red-soft); border-color: rgba(251, 113, 133, 0.45); color: var(--red); }
+
+  /* Cards */
+  .card {
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 13px;
+    margin-bottom: 9px;
+  }
+  .card.feed-card { padding: 4px 0; overflow: hidden; }
+  .ip-card {
+    transition: border-color 0.15s;
+    contain: layout paint style;
+    content-visibility: auto;
+    contain-intrinsic-size: 0 112px;
+  }
+  .ip-card.has-ok {
+    border-color: rgba(52, 211, 153, 0.35);
+    background: linear-gradient(135deg, rgba(52, 211, 153, 0.06), var(--bg-elev) 45%);
+  }
+  .ip-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .ip-addr {
+    font-family: var(--mono);
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--text);
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    word-break: break-all;
+    text-align: left;
+  }
+  .ip-addr:hover { color: var(--cyan); }
+  .copy-hint { color: var(--muted); flex-shrink: 0; }
+
+  .badge {
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.14);
+    color: var(--text-dim);
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .badge.ok   { background: var(--green-soft); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.3); }
+  .badge.fail { background: var(--red-soft); color: var(--red); border: 1px solid rgba(251, 113, 133, 0.28); }
+  .badge.lan  { background: var(--violet-soft); color: var(--violet); border: 1px solid rgba(167, 139, 250, 0.3); }
+  .badge.wl   { background: var(--green-soft); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.38); }
+  .badge.blk  { background: rgba(244, 63, 94, 0.2); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.5); }
+  .ip-card.is-blocked { border-color: rgba(244, 63, 94, 0.45); background: linear-gradient(135deg, rgba(244, 63, 94, 0.08), var(--bg-elev) 48%); }
+  .ip-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(148, 163, 184, 0.12);
+  }
+  .act-btn {
+    padding: 4px 9px;
+    font-size: 10.5px;
+    font-weight: 600;
+    border-radius: 7px;
+    background: var(--bg-elev-2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+  }
+  .act-btn.block-on {
+    background: rgba(244, 63, 94, 0.16);
+    border-color: rgba(244, 63, 94, 0.5);
+    color: #fda4af;
+  }
+  .act-btn.wl-on {
+    background: var(--green-soft);
+    border-color: rgba(52, 211, 153, 0.42);
+    color: var(--green);
+  }
+  .list-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .list-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    background: var(--bg);
+    border: 1px solid var(--border-strong);
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text);
+  }
+  .list-chip button {
+    padding: 0 3px;
+    min-height: 0;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1;
+  }
+  .list-chip button:hover { color: var(--red); }
+  .sec-sub-lbl {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text);
+    margin-top: 10px;
+    margin-bottom: 4px;
+  }
+
+  .activity-bar {
+    height: 3px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.1);
+    overflow: hidden;
+    margin: 8px 0 7px;
+  }
+  .activity-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--cyan), var(--violet));
+  }
+  .ip-card.has-ok .activity-fill { background: linear-gradient(90deg, var(--green), var(--cyan)); }
+  .ip-card.only-fail .activity-fill { background: linear-gradient(90deg, var(--amber), var(--red)); }
+
+  .geo-row {
+    font-size: 12px;
+    color: var(--text);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+  }
+  .geo-isp { color: var(--muted); font-size: 11px; }
+
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 8px;
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+    margin-top: 8px;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    min-width: 0;
+  }
+  .chip {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 1px 6px;
+    border-radius: 6px;
+    background: var(--amber-soft);
+    color: var(--amber);
+    border: 1px solid rgba(251, 191, 36, 0.22);
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .chip.more {
+    background: rgba(148, 163, 184, 0.12);
+    color: var(--text-dim);
+    border-color: var(--border);
+  }
+  .chip.none {
+    background: transparent;
+    color: var(--muted);
+    border-color: transparent;
+    padding-left: 0;
+    font-family: inherit;
+    font-style: italic;
+  }
+  .last-seen {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .load-more-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 6px 0 10px;
+  }
+  .load-more-btn {
+    width: 100%;
+    padding: 10px;
+    background: var(--bg-elev);
+    border: 1px dashed var(--border-strong);
+    color: var(--cyan);
+    border-radius: var(--radius);
+  }
+  .pager-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 0 12px;
+  }
+  .pager-bar button {
+    padding: 8px 13px;
+    min-width: 82px;
+    font-size: 12px;
+  }
+  .pager-info {
+    font-size: 11px;
+    color: var(--text-dim);
+    text-align: center;
+    font-family: var(--mono);
+  }
+
+  /* Feed Lines */
+  .event-line {
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.45;
+    padding: 8px 11px;
+    border-bottom: 1px solid var(--border);
+    border-left: 3px solid transparent;
+    word-break: break-word;
+    color: var(--text-dim);
+  }
+  .event-line:last-child { border-bottom: none; }
+  .ev-ok   { border-left-color: var(--green); background: rgba(52, 211, 153, 0.06); color: #d1fae5; }
+  .ev-fail { border-left-color: var(--red); background: rgba(251, 113, 133, 0.05); color: #ffe4e6; }
+  .ev-conn { border-left-color: var(--cyan); color: #e0f2fe; }
+
+  .sd-banner {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--cyan);
+    margin-bottom: 9px;
+    padding: 8px 11px;
+    background: var(--cyan-soft);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: var(--radius-sm);
+    word-break: break-all;
+  }
+
+  .note-banner {
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    padding: 4px 0 8px;
+  }
+
+  .err-banner {
+    display: none;
+    margin-bottom: 10px;
+    padding: 9px 11px;
+    border-radius: var(--radius-sm);
+    background: var(--red-soft);
+    border: 1px solid rgba(251, 113, 133, 0.5);
+    color: #ffe4e6;
+    font-family: var(--mono);
+    font-size: 11px;
+    word-break: break-word;
+  }
+
+  /* Full-Screen Loading Overlay (visible immediately on Frame 1) */
+  #loadingOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #090d14;
+    background-image:
+      radial-gradient(ellipse 75% 45% at 50% 28%, rgba(56, 189, 248, 0.14), transparent 65%),
+      radial-gradient(ellipse 60% 40% at 80% 80%, rgba(167, 139, 250, 0.10), transparent 60%);
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.28s ease, visibility 0.28s ease;
+  }
+  #loadingOverlay.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .load-card {
+    width: 86%;
+    max-width: 300px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px 20px 20px;
+    text-align: center;
+  }
+  .load-spinner {
+    width: 44px;
+    height: 44px;
+    margin: 0 auto 14px;
+    border-radius: 50%;
+    border: 2.5px solid var(--cyan);
+    border-top-color: transparent;
+    animation: spin 0.85s linear infinite;
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+  .load-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+  .load-status {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 3px;
+    min-height: 17px;
+  }
+  .prog-track {
+    position: relative;
+    width: 100%;
+    height: 7px;
+    margin-top: 15px;
+    border-radius: 999px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .prog-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: var(--cyan);
+    transition: width 0.25s ease;
+  }
+  .prog-fill.indeterminate {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 40% !important;
+    animation: prog-sweep 1.25s ease-in-out infinite;
+  }
+  @keyframes prog-sweep {
+    0%   { transform: translateX(-110%); }
+    100% { transform: translateX(350%); }
+  }
+  .prog-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: 9px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+  #loadPct {
+    color: var(--cyan);
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  #loadDetail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .spinning { animation: spin 0.85s linear infinite; }
+
+  /* Settings Page */
+  button.active-tab {
+    background: var(--cyan-soft);
+    border-color: rgba(56, 189, 248, 0.5);
+    color: var(--cyan);
+  }
+  .settings-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .settings-title {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .cfg-section-lbl {
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .cfg-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .cfg-row:last-child { border-bottom: none; padding-bottom: 2px; }
+  .cfg-row:first-of-type { padding-top: 2px; }
+  .cfg-info { min-width: 0; flex: 1; }
+  .cfg-name { font-size: 13px; font-weight: 700; color: var(--text); }
+  .cfg-desc { font-size: 11px; color: var(--text-dim); margin-top: 2px; line-height: 1.35; }
+  .cfg-nested {
+    margin: 4px 0 4px 10px;
+    padding: 10px 0 4px 14px;
+    border-left: 2px solid rgba(56, 189, 248, 0.35);
+    transition: opacity 0.18s;
+  }
+  .cfg-nested.disabled {
+    opacity: 0.42;
+    pointer-events: none;
+    border-left-color: var(--border);
+  }
+  .cfg-sub-ctrl {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--border);
+  }
+  .switch {
+    position: relative;
+    display: inline-block;
+    width: 42px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background: rgba(148, 163, 184, 0.22);
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    transition: background 0.18s, border-color 0.18s;
+  }
+  .slider::before {
+    content: "";
+    position: absolute;
+    height: 16px;
+    width: 16px;
+    left: 3px;
+    top: 3px;
+    border-radius: 50%;
+    background: var(--text);
+    transition: transform 0.18s, background 0.18s;
+  }
+  .switch input:checked + .slider {
+    background: rgba(56, 189, 248, 0.28);
+    border-color: var(--cyan);
+  }
+  .switch input:checked + .slider::before {
+    transform: translateX(18px);
+    background: var(--cyan);
+  }
+  .metric-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    font-size: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .metric-row:last-of-type { border-bottom: none; }
+  .metric-k { color: var(--text-dim); }
+  .metric-v { font-family: var(--mono); font-size: 11px; color: var(--text); text-align: right; word-break: break-all; }
+  .cfg-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  /* AbuseIPDB Controls & Modal */
+  .ip-header-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .abuse-btn {
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    background: var(--bg-elev-2);
+    border: 1px solid var(--border-strong);
+    color: var(--cyan);
+    white-space: nowrap;
+  }
+  .abuse-btn:hover { border-color: var(--cyan); }
+  .abuse-btn.score-low  { background: var(--green-soft); border-color: rgba(52, 211, 153, 0.4); color: var(--green); }
+  .abuse-btn.score-mid  { background: var(--amber-soft); border-color: rgba(251, 191, 36, 0.45); color: var(--amber); }
+  .abuse-btn.score-high { background: var(--red-soft); border-color: rgba(251, 113, 133, 0.45); color: var(--red); }
+
+  .key-input-wrap {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .key-input {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text);
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px 10px;
+    outline: none;
+  }
+  .key-input:focus { border-color: rgba(56, 189, 248, 0.55); }
+  .key-status {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .key-status.ok  { background: var(--green-soft); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.35); }
+  .key-status.off { background: rgba(148, 163, 184, 0.14); color: var(--muted); border: 1px solid var(--border); }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 150;
+    background: rgba(5, 8, 14, 0.78);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-card {
+    width: 100%;
+    max-width: 400px;
+    max-height: 88vh;
+    overflow-y: auto;
+    background: var(--bg-elev);
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    padding: 16px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  }
+  .modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding-bottom: 10px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .modal-title {
+    font-size: 14px;
+    font-weight: 800;
+    font-family: var(--mono);
+    color: var(--text);
+    word-break: break-all;
+  }
+  .modal-close {
+    padding: 4px 8px;
+    font-size: 13px;
+    border-radius: 8px;
+    background: var(--bg-elev-2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+  }
+  .score-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px;
+    margin-bottom: 12px;
+  }
+  .score-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 8px;
+  }
+  .score-num {
+    font-size: 26px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .score-num.low  { color: var(--green); }
+  .score-num.mid  { color: var(--amber); }
+  .score-num.high { color: var(--red); }
+  .score-meter {
+    height: 7px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.14);
+    overflow: hidden;
+  }
+  .score-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+  .score-fill.low  { background: var(--green); }
+  .score-fill.mid  { background: var(--amber); }
+  .score-fill.high { background: var(--red); }
+  .abuse-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .abuse-cell {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 9px;
+  }
+  .abuse-cell .k { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .abuse-cell .v { font-size: 12px; font-weight: 700; color: var(--text); margin-top: 2px; word-break: break-word; }
+  .report-box {
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+    margin-top: 4px;
+  }
+  .cat-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 7px 0 9px;
+  }
+  .cat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    cursor: pointer;
+  }
+  .cat-chip input { accent-color: var(--cyan); }
+  .comment-input {
+    width: 100%;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text);
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px 9px;
+    outline: none;
+    margin-bottom: 9px;
+  }
+  .comment-input:focus { border-color: rgba(56, 189, 248, 0.55); }
+  .modal-msg {
+    font-size: 11.5px;
+    padding: 8px 10px;
+    border-radius: 9px;
+    margin-bottom: 10px;
+    line-height: 1.4;
+  }
+  .modal-msg.ok  { background: var(--green-soft); border: 1px solid rgba(52, 211, 153, 0.4); color: #d1fae5; }
+  .modal-msg.err { background: var(--red-soft); border: 1px solid rgba(251, 113, 133, 0.45); color: #ffe4e6; }
+  .modal-msg.info { background: var(--cyan-soft); border: 1px solid rgba(56, 189, 248, 0.35); color: #e0f2fe; }
+  .modal-steps {
+    margin: 10px 0 14px 18px;
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.55;
+  }
+  .modal-steps code {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--cyan);
+  }
+  .modal-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+  }
+  .modal-actions button { flex: 1; padding: 8px 10px; }
+
+  .empty {
+    text-align: center;
+    color: var(--muted);
+    padding: 32px 14px;
+    font-size: 12.5px;
+  }
+
+  .skeleton {
+    height: 92px;
+    border-radius: var(--radius);
+    background: linear-gradient(90deg, var(--bg-elev) 25%, var(--bg-elev-2) 50%, var(--bg-elev) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.2s infinite;
+    border: 1px solid var(--border);
+    margin-bottom: 9px;
+  }
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(17, 24, 36, 0.96);
+    border: 1px solid var(--border-strong);
+    color: var(--text);
+    padding: 8px 15px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    display: none;
+    z-index: 99;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    white-space: nowrap;
+    max-width: 92vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+</style>
+</head>
+<body>
+
+<div id="loadingOverlay" role="status" aria-live="polite">
+  <div class="load-card">
+    <div class="load-spinner" aria-hidden="true"></div>
+    <div class="load-title">VD Dropbear</div>
+    <div class="load-status" id="loadStatus">Connecting to Dropbear logger…</div>
+    <div class="prog-track">
+      <div class="prog-fill indeterminate" id="loadBarFill"></div>
+    </div>
+    <div class="prog-meta">
+      <span id="loadDetail">Checking cache…</span>
+      <span id="loadPct">…</span>
+    </div>
+  </div>
+</div>
+
+<header>
+  <div class="brand">
+    <div class="brand-icon" aria-hidden="true">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        <path d="M9.5 12l2 2 3.5-4"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <div class="brand-title">
+        <span class="dot" id="statusDot"></span>
+        <span>Dropbear</span>
+      </div>
+      <div class="brand-meta">
+        <span class="size-pill" id="logSizePill">--</span>
+        <span class="poll-label" id="lastSyncLbl">Syncing…</span>
+      </div>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="btnAuto" class="live-on" onclick="toggleAuto()">Live 4s</button>
+    <button class="primary icon-only" id="btnRefresh" onclick="loadAll(true)" title="Refresh" aria-label="Refresh">
+      <svg id="refreshIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+      </svg>
+    </button>
+    <button class="icon-only" id="btnSettings" onclick="toggleSettingsView()" title="Settings" aria-label="Settings">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
+    </button>
+    <button id="btnClear" class="danger" onclick="clearLogs()">Clear</button>
+  </div>
+</header>
+
+<main>
+  <div class="err-banner" id="errBanner"></div>
+  <div class="pending-bar" id="pendingBar">
+    <div>
+      <div class="pending-title" id="pendingTitle">WI-FI CUT — SHUTDOWN PENDING</div>
+      <div class="pending-sub" id="pendingSub">Powering off shortly…</div>
+    </div>
+    <button class="primary" onclick="cancelShutdown()">Cancel &amp; Wi-Fi ON</button>
+  </div>
+
+  <div id="dashboardWrap">
+  <div class="stats">
+    <div class="stat s-conn"><div class="num" id="stConn">-</div><div class="lbl">Connections</div></div>
+    <div class="stat s-ips"><div class="num" id="stIps">-</div><div class="lbl">Unique IPs</div></div>
+    <div class="stat s-fail"><div class="num" id="stFail">-</div><div class="lbl">Probes / Fail</div></div>
+    <div class="stat s-ok"><div class="num" id="stOk">-</div><div class="lbl">Logins</div></div>
+  </div>
+
+  <div class="ks-bar" id="ksBar">
+    <div class="ks-info">
+      <div class="ks-title">
+        <span>Kill-Switch</span>
+        <span class="ks-pill off" id="ksPill">DISARMED</span>
+      </div>
+      <div class="ks-sub" id="ksSub">Cuts Wi-Fi &amp; powers off on unauthorized SSH login</div>
+    </div>
+    <div class="ks-btns">
+      <select id="selDelay" onchange="updateDelay(this.value)" title="Shutdown delay after Wi-Fi cut">
+        <option value="10">10s</option>
+        <option value="15" selected>15s</option>
+        <option value="30">30s</option>
+        <option value="60">60s</option>
+      </select>
+      <button id="btnKsToggle" class="arm-btn" onclick="toggleKillSwitch()">Arm</button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" id="tabIps" onclick="switchTab('ips')">
+      <span>Source IPs</span>
+      <span class="tab-count" id="cntIpsTab">0</span>
+    </div>
+    <div class="tab" id="tabFeed" onclick="switchTab('feed')">
+      <span>Live Feed</span>
+      <span class="tab-count" id="cntFeedTab">0</span>
+    </div>
+    <div class="tab" id="tabOff" onclick="switchTab('off')">
+      <span>Logins (/sdcard)</span>
+      <span class="tab-count" id="cntOffTab">0</span>
+    </div>
+  </div>
+
+  <!-- Source IPs View -->
+  <section id="viewIpsWrap">
+    <div class="toolbar">
+      <div class="search-wrap">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input type="search" id="ipSearch" placeholder="Search IP, username, country or ISP…" oninput="onSearchInput(this.value)">
+      </div>
+      <div class="filter-row">
+        <div class="pills" id="ipFilterPills">
+          <div class="pill active" data-f="all" onclick="setIpFilter('all')">All</div>
+          <div class="pill ok" data-f="ok" onclick="setIpFilter('ok')">Logins</div>
+          <div class="pill fail" data-f="fail" onclick="setIpFilter('fail')">Probes</div>
+          <div class="pill" data-f="users" onclick="setIpFilter('users')">Users</div>
+        </div>
+        <select id="ipSort" onchange="setIpSort(this.value)" title="Sort IPs">
+          <option value="score">Top Activity</option>
+          <option value="recent">Most Recent</option>
+        </select>
+      </div>
+    </div>
+    <div id="viewIps">
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+    </div>
+  </section>
+
+  <!-- Live Feed View -->
+  <section id="viewFeedWrap" style="display:none;">
+    <div class="filter-row" style="margin-bottom:9px;">
+      <div class="pills" id="feedFilterPills">
+        <div class="pill active" data-f="all" onclick="setFeedFilter('all')">All</div>
+        <div class="pill ok" data-f="ok" onclick="setFeedFilter('ok')">Logins</div>
+        <div class="pill fail" data-f="fail" onclick="setFeedFilter('fail')">Fails</div>
+        <div class="pill" data-f="conn" onclick="setFeedFilter('conn')">Conns</div>
+      </div>
+      <span class="poll-label">Last 150 events</span>
+    </div>
+    <div id="viewFeed" class="card feed-card">
+      <div class="empty">Waiting for incoming connections…</div>
+    </div>
+  </section>
+
+  <!-- Offending /sdcard Log View -->
+  <section id="viewOffWrap" style="display:none;">
+    <div class="sd-banner">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+      </svg>
+      <span>/storage/emulated/0/vddropbear-offending-ips.log</span>
+    </div>
+    <div id="viewOff">
+      <div class="card empty">No SSH logins recorded yet.</div>
+    </div>
+  </section>
+  </div>
+
+  <!-- Settings View -->
+  <section id="settingsWrap" style="display:none;">
+    <div class="settings-head">
+      <div class="settings-title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--cyan)">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.09a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <span>Settings</span>
+      </div>
+      <button onclick="toggleSettingsView(false)">← Back</button>
+    </div>
+
+    <div class="card">
+      <div class="cfg-section-lbl">Log Caching &amp; Background Sync</div>
+
+      <div class="cfg-row">
+        <div class="cfg-info">
+          <div class="cfg-name">Stats &amp; Summary Caching</div>
+          <div class="cfg-desc">Stores aggregated stats and Top-150 summary for instant WebUI loads. Turn off to always parse fresh on open.</div>
+        </div>
+        <label class="switch" aria-label="Toggle stats and summary caching">
+          <input type="checkbox" id="togCache" checked onchange="onToggleSetting()">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="cfg-row" style="border-bottom:none; padding-bottom:4px;">
+        <div class="cfg-info">
+          <div class="cfg-name">Persistent Fast-Format Log Cache</div>
+          <div class="cfg-desc">Saves a compact pre-parsed copy (<span style="font-family:var(--mono);font-size:10px;">vddropbear-fast.log</span>) with a known line cursor for much faster rebuilds.</div>
+        </div>
+        <label class="switch" aria-label="Toggle persistent fast-format log cache">
+          <input type="checkbox" id="togFastLog" onchange="onToggleSetting()">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="cfg-nested disabled" id="bgSyncRow">
+        <div class="cfg-row" style="padding-top:0;">
+          <div class="cfg-info">
+            <div class="cfg-name">Background Auto-Sync</div>
+            <div class="cfg-desc">Re-checks raw log from the last cached line in the background and appends new entries automatically.</div>
+          </div>
+          <label class="switch" aria-label="Toggle background auto-sync">
+            <input type="checkbox" id="togBgSync" disabled onchange="onToggleSetting()">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="cfg-sub-ctrl">
+          <span class="cfg-desc" style="margin:0;">Check interval</span>
+          <select id="selSyncInterval" disabled onchange="onToggleSetting()">
+            <option value="30">Every 30s</option>
+            <option value="60" selected>Every 1 min</option>
+            <option value="120">Every 2 min</option>
+            <option value="300">Every 5 min</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="cfg-row" style="border-top:1px solid var(--border); margin-top:10px; padding-top:12px; border-bottom:none; padding-bottom:2px;">
+        <div class="cfg-info">
+          <div class="cfg-name">Limit to Top 150 IPs</div>
+          <div class="cfg-desc">Keep Source IPs on the fastest Top-150 summary (all logins always included). Turn off to browse and search all cached IPs in pages of 20.</div>
+        </div>
+        <label class="switch" aria-label="Toggle Top 150 IP limit">
+          <input type="checkbox" id="togTop150" checked onchange="onToggleSetting()">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="settings-head" style="margin-bottom:6px;">
+        <div class="cfg-section-lbl" style="margin-bottom:0;">AbuseIPDB API</div>
+        <span class="key-status off" id="cfgAbuseStatus">Not set</span>
+      </div>
+      <div class="cfg-desc">Free v2 API key (1,000 checks &amp; reports/day) stored locally with <span style="font-family:var(--mono);font-size:10px;">chmod 600</span>. Create one at <span style="font-family:var(--mono);font-size:10px;color:var(--cyan);">abuseipdb.com/account/api</span>.</div>
+      <div class="key-input-wrap">
+        <input type="password" class="key-input" id="inpAbuseKey" placeholder="Paste AbuseIPDB API key…" autocomplete="off" spellcheck="false">
+        <button type="button" id="btnToggleKeyVis" onclick="toggleKeyVisibility()">Show</button>
+      </div>
+      <div class="cfg-actions">
+        <button class="primary" onclick="saveAbuseKey()">Save Key</button>
+        <button class="danger" onclick="removeAbuseKey()">Remove Key</button>
+      </div>
+      <div class="cfg-row" style="border-top:1px solid var(--border); margin-top:12px; padding-top:12px; border-bottom:none; padding-bottom:2px;">
+        <div class="cfg-info">
+          <div class="cfg-name">Auto-scan new IPs</div>
+          <div class="cfg-desc">Background-checks new incoming public IPs and shares results with manual checks in <span style="font-family:var(--mono);font-size:10px;">vddropbear-abuse.cache</span> (max 800/day, won't blast old history).</div>
+          <div class="cfg-desc" id="cfgAbuseMeta" style="margin-top:4px;font-family:var(--mono);font-size:10px;color:var(--cyan);">Cached: — • Today: —/800</div>
+        </div>
+        <label class="switch" aria-label="Toggle auto-scan new IPs on AbuseIPDB">
+          <input type="checkbox" id="togAbuseAuto" onchange="onToggleSetting()">
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="cfg-section-lbl">Kill-Switch Whitelist</div>
+      <div class="cfg-desc">Exact IPs are checked first and always active. ISP / ASN matching is opt-in (off by default).</div>
+
+      <div class="sec-sub-lbl">Exact IP Whitelist</div>
+      <div class="key-input-wrap" style="margin-top:4px;">
+        <input type="text" class="key-input" id="inpWlIp" placeholder="e.g. 203.0.113.10 or 2001:db8::1" autocomplete="off" spellcheck="false">
+        <button type="button" class="primary" onclick="addIpWhitelist()">Add IP</button>
+      </div>
+      <div class="list-chips" id="wlIpChips"><span class="cfg-desc" style="margin:0;">No exact IPs whitelisted.</span></div>
+
+      <div class="cfg-row" style="border-top:1px solid var(--border); margin-top:14px; padding-top:12px; border-bottom:none; padding-bottom:4px;">
+        <div class="cfg-info">
+          <div class="cfg-name">Enable ISP / ASN Whitelist (Opt-in)</div>
+          <div class="cfg-desc">Match full ISP names or exact ASN IDs (e.g. <span style="font-family:var(--mono);font-size:10px;">AS64496</span>). Off by default so only exact IPs are whitelisted.</div>
+        </div>
+        <label class="switch" aria-label="Toggle opt-in ISP or ASN whitelist">
+          <input type="checkbox" id="togIspWl" onchange="onToggleSetting()">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="cfg-nested disabled" id="ispWlRow">
+        <div class="key-input-wrap" style="margin-top:2px;">
+          <input type="text" class="key-input" id="inpWlIsp" disabled placeholder="e.g. AS64496 or Example Telecom Ltd" autocomplete="off" spellcheck="false">
+          <button type="button" class="primary" id="btnAddIspWl" disabled onclick="addIspWhitelist()">Add</button>
+        </div>
+        <div class="list-chips" id="wlIspChips"><span class="cfg-desc" style="margin:0;">No ISP / ASN entries configured.</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="settings-head" style="margin-bottom:6px;">
+        <div class="cfg-section-lbl" style="margin-bottom:0;">Blocked IPs (Firewall)</div>
+        <span class="key-status off" id="cfgBlkCount">0</span>
+      </div>
+      <div class="cfg-desc">Persistent <span style="font-family:var(--mono);font-size:10px;">iptables</span>/<span style="font-family:var(--mono);font-size:10px;">ip6tables</span> DROP rules restored automatically on reboot.</div>
+      <div class="list-chips" id="blockedIpChips"><span class="cfg-desc" style="margin:0;">No IPs manually blocked.</span></div>
+      <div class="cfg-actions" style="margin-top:10px;">
+        <button type="button" class="danger" id="btnUnblockAll" onclick="unblockAllIps()">Unblock All</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="cfg-section-lbl">Cache Status</div>
+      <div class="metric-row">
+        <span class="metric-k">Stats / Summary Cache</span>
+        <span class="metric-v" id="cfgStatsSz">—</span>
+      </div>
+      <div class="metric-row">
+        <span class="metric-k">Fast Log Cache</span>
+        <span class="metric-v" id="cfgFastInfo">—</span>
+      </div>
+      <div class="metric-row">
+        <span class="metric-k">Background Sync</span>
+        <span class="metric-v" id="cfgBgStatus">—</span>
+      </div>
+      <div class="cfg-actions">
+        <button class="primary" onclick="runManualSync()">Sync / Rebuild Now</button>
+        <button class="danger" onclick="purgeCaches()">Purge Caches</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="abuseModal" class="modal-backdrop" style="display:none;" onclick="if(event.target===this)closeAbuseModal()">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="abuseModalTitle">
+    <div class="modal-head">
+      <div class="modal-title" id="abuseModalTitle">AbuseIPDB</div>
+      <button type="button" class="modal-close" onclick="closeAbuseModal()" aria-label="Close">✕</button>
+    </div>
+    <div id="abuseModalBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const AUTH_LOG = "/data/adb/vddropbear-auth.log";
+const SRC_LOG = "/data/adb/vddropbear/state/daemon.log";
+const STATS_CACHE = "/data/adb/vddropbear-stats.cache";
+const SUMMARY_CACHE = "/data/adb/vddropbear-summary.cache";
+const AGG_SCRIPT = "/data/adb/modules/vddropbear-logger/aggregate.sh";
+const AGG_SCRIPT_UPD = "/data/adb/modules_update/vddropbear-logger/aggregate.sh";
+const SYNC_SCRIPT = "/data/adb/modules/vddropbear-logger/sync-cache.sh";
+const SYNC_SCRIPT_UPD = "/data/adb/modules_update/vddropbear-logger/sync-cache.sh";
+const SETTINGS_FILE = "/data/adb/vddropbear-settings.conf";
+const FAST_LOG = "/data/adb/vddropbear-fast.log";
+const FAST_CURSOR = "/data/adb/vddropbear-fast.cursor";
+const SYNC_PID_FILE = "/dev/.vddropbear-sync.pid";
+const ABUSE_KEY_FILE = "/data/adb/vddropbear-abuseipdb.key";
+const ABUSE_CACHE_FILE = "/data/adb/vddropbear-abuse.cache";
+const ABUSE_QUOTA_FILE = "/data/adb/vddropbear-abuse.quota";
+const ABUSE_LOCK_DIR = "/dev/.vddropbear-abuse.lock";
+const ABUSE_DAILY_CAP = 800;
+const IP_WHITELIST_FILE = "/data/adb/vddropbear-ip-whitelist.txt";
+const ISP_WHITELIST_FILE = "/data/adb/vddropbear-isp-whitelist.txt";
+const BLOCKED_IPS_FILE = "/data/adb/vddropbear-blocked-ips.txt";
+const LOCK_DIR = "/data/adb/vddropbear-agg.lock";
+const PROG_FILE = "/data/adb/vddropbear-agg.progress";
+const BG_ERR_FILE = "/data/adb/vddropbear-agg.bgerr";
+const LARGE_DELTA_BYTES = 524288;
+const GEO_CACHE_FILE = "/data/adb/vddropbear-geo.cache";
+const ARM_FLAG = "/data/adb/vddropbear-killswitch.armed";
+const BASELINE_FILE = "/data/adb/vddropbear-last-login-count";
+const DELAY_FILE = "/data/adb/vddropbear-shutdown-delay";
+const PENDING_FILE = "/data/adb/vddropbear-shutdown.pending";
+const SDCARD_OFF_LOG = "/storage/emulated/0/vddropbear-offending-ips.log";
+const ADB_OFF_LOG = "/data/adb/vddropbear-offending-ips.log";
+const DBG_LOG = "/data/adb/vddropbear-logger.debug";
+const GEO_CACHE_KEY = "vddb_geo_cache_v2";
+const PAGE_SIZE = 30;
+const ALL_PAGE_SIZE = 20;
+const GEO_CONCURRENCY = 2;
+
+let geoCache = {};
+let geoFailed = new Set();
+let geoQueue = [];
+let geoActive = 0;
+
+let autoRefresh = true;
+let isFastPolling = false;
+let isStatsLoading = false;
+let statsBusy = false;
+let statsRetryTimer = null;
+let cacheExists = false;
+let summaryExists = false;
+let cacheEnabled = true;
+let persistFastLog = false;
+let bgSyncEnabled = false;
+let bgSyncInterval = 60;
+let top150Only = true;
+let allPage = 1;
+let allTotalMatched = 0;
+let allPageItems = [];
+let allPageLoading = false;
+let allPageSeq = 0;
+let _allSearchTimer = null;
+let showingSettings = false;
+let cachedLogSize = 0;
+let isBuildingBg = false;
+let initialLoadDone = false;
+let lastAuthMeta = "";
+let lastStatsMeta = "";
+let lastFeedMeta = "";
+let lastOffMeta = "";
+let lastLogSizeBytes = 0;
+let ksArmed = false;
+let ksBaseline = 0;
+let ksDelay = 15;
+let currentLoginCount = 0;
+let totalUniqueIps = 0;
+let clearArmed = false;
+
+let allIps = [];
+let feedLines = [];
+let offLines = [];
+
+let activeTab = "ips";
+let hasAbuseKey = false;
+let abuseKeyHint = "";
+let abuseAutoScan = false;
+let abuseCache = {};
+let abuseCacheChecked = new Set();
+let _abuseHydrateBusy = false;
+let activeAbuseIp = "";
+let abuseReqSeq = 0;
+let ipWhitelistSet = new Set();
+let ispWhitelist = [];
+let ispWhitelistEnabled = false;
+let blockedIpsSet = new Set();
+let unblockAllArmed = false;
+let ipSearchQuery = "";
+let ipFilter = "all";
+let ipSort = "score";
+let ipPageLimit = PAGE_SIZE;
+let feedFilter = "all";
+
+try {
+  geoCache = JSON.parse(localStorage.getItem(GEO_CACHE_KEY) || "{}");
+} catch (e) {
+  geoCache = {};
+}
+
+let _saveGeoTimer = null;
+function saveGeoCache() {
+  clearTimeout(_saveGeoTimer);
+  _saveGeoTimer = setTimeout(() => {
+    try {
+      localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(geoCache));
+    } catch (e) {}
+  }, 400);
+}
+
+function escHtml(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatNum(n) {
+  n = Number(n) || 0;
+  if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, "") + "M";
+  if (n >= 10000) return (n / 1000).toFixed(1).replace(/\.0$/, "") + "K";
+  return n.toLocaleString();
+}
+
+function formatBytes(b) {
+  b = Number(b) || 0;
+  if (b <= 0) return "0 KB";
+  if (b >= 1048576) return (b / 1048576).toFixed(1) + " MB";
+  return Math.max(1, Math.round(b / 1024)) + " KB";
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.display = "block";
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => { t.style.display = "none"; }, 2500);
+}
+
+function copyIp(ip) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(ip).then(() => showToast("Copied " + ip)).catch(() => fallbackCopy(ip));
+  } else {
+    fallbackCopy(ip);
+  }
+}
+
+function fallbackCopy(text) {
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    showToast("Copied " + text);
+  } catch (e) {
+    showToast(text);
+  }
+}
+
+function toggleAuto() {
+  autoRefresh = !autoRefresh;
+  const btn = document.getElementById("btnAuto");
+  if (autoRefresh) {
+    btn.textContent = "Live 4s";
+    btn.className = "live-on";
+    showToast("Auto-refresh ON (4s)");
+    loadAll(true);
+  } else {
+    btn.textContent = "Paused";
+    btn.className = "";
+    showToast("Auto-refresh paused");
+  }
+}
+
+function showErrBanner(msg) {
+  const el = document.getElementById("errBanner");
+  if (!el) return;
+  if (!msg) {
+    el.style.display = "none";
+    el.textContent = "";
+    return;
+  }
+  el.textContent = String(msg);
+  el.style.display = "block";
+}
+
+function setLoadingUI(statusText, detailText, pct) {
+  const sEl = document.getElementById("loadStatus");
+  const dEl = document.getElementById("loadDetail");
+  const pEl = document.getElementById("loadPct");
+  const fEl = document.getElementById("loadBarFill");
+  if (sEl && statusText != null) sEl.textContent = statusText;
+  if (dEl && detailText != null) dEl.textContent = detailText;
+  if (fEl && pEl) {
+    if (typeof pct === "number" && !isNaN(pct)) {
+      const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+      fEl.classList.remove("indeterminate");
+      fEl.style.width = clamped + "%";
+      pEl.textContent = clamped + "%";
+    } else {
+      fEl.classList.add("indeterminate");
+      pEl.textContent = "…";
+    }
+  }
+}
+
+function hideLoadingOverlay() {
+  if (initialLoadDone) return;
+  initialLoadDone = true;
+  setLoadingUI("Ready", "Dashboard loaded", 100);
+  const ov = document.getElementById("loadingOverlay");
+  if (!ov) return;
+  setTimeout(() => {
+    ov.classList.add("hidden");
+  }, 180);
+}
+
+window.onerror = (msg, src, line) => {
+  hideLoadingOverlay();
+  showErrBanner(`UI Error: ${msg} (line ${line || "?"})`);
+};
+window.onunhandledrejection = (ev) => {
+  hideLoadingOverlay();
+  const reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : "Unhandled error";
+  showErrBanner(`Async Error: ${reason}`);
+};
+
+function execRoot(cmd, timeoutMs = 20000) {
+  return new Promise((resolve) => {
+    if (typeof ksu !== "undefined" && typeof ksu.exec === "function") {
+      const cb = "_cb_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+      let done = false;
+      const timer = setTimeout(() => {
+        if (done) return;
+        done = true;
+        delete window[cb];
+        resolve({ errno: 124, stdout: "", stderr: "Command timed out" });
+      }, timeoutMs);
+      window[cb] = (errno, stdout, stderr) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        delete window[cb];
+        resolve({ errno, stdout: stdout || "", stderr: stderr || "" });
+      };
+      try {
+        ksu.exec(cmd, "{}", cb);
+      } catch (e) {
+        if (!done) {
+          done = true;
+          clearTimeout(timer);
+          delete window[cb];
+          resolve({ errno: 1, stdout: "", stderr: String(e) });
+        }
+      }
+    } else {
+      resolve({ errno: 1, stdout: "", stderr: "KSU/APatch WebUI bridge unavailable" });
+    }
+  });
+}
+
+function isPrivateIp(ip) {
+  return /^(0\.|10\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.|::$|::1$|0:0:0:0:0:0:0:1$|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:|::ffff:(10\.|127\.|169\.254\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[0-1])\.))/i.test(ip);
+}
+
+function flagEmoji(cc) {
+  if (!cc || cc.length !== 2) return "🌐";
+  const codePoints = cc.toUpperCase().split("").map(c => 127397 + c.charCodeAt(0));
+  return String.fromCodePoint(...codePoints);
+}
+
+// Parse a single server-side GeoIP cache entry:
+// ip, "Country (City) - ISP [Org] (AS12345 Org)"
+function seedServerGeoLine(ip, label) {
+  ip = (ip || "").trim();
+  label = (label || "").trim();
+  if (!ip || !label || geoCache[ip]) return false;
+
+  let rest = label;
+  let asStr = "";
+  const asMatch = rest.match(/\((AS\d+[^)]*)\)\s*$/);
+  if (asMatch) {
+    asStr = asMatch[1].trim();
+    rest = rest.slice(0, asMatch.index).trim();
+  }
+
+  let isp = "";
+  const dashIdx = rest.indexOf(" - ");
+  if (dashIdx >= 0) {
+    isp = rest.slice(dashIdx + 3).trim();
+    rest = rest.slice(0, dashIdx).trim();
+  }
+
+  let country = rest;
+  let city = "";
+  const cityMatch = rest.match(/^(.+?)\s+\(([^)]+)\)$/);
+  if (cityMatch) {
+    country = cityMatch[1].trim();
+    city = cityMatch[2].trim();
+  }
+
+  geoCache[ip] = {
+    country: country || label,
+    countryCode: "",
+    city: city,
+    isp: isp,
+    as: asStr
+  };
+  return true;
+}
+
+function renderGeoHtml(ip) {
+  if (isPrivateIp(ip)) {
+    return `<span>🌐 <strong>Local LAN</strong></span><span class="geo-isp">• RFC1918 Private Network</span>`;
+  }
+  const cached = geoCache[ip];
+  if (cached) {
+    const loc = [cached.city, cached.country].filter(Boolean).join(", ");
+    const ispPart = [cached.isp, cached.as ? "(" + cached.as + ")" : ""].filter(Boolean).join(" ");
+    return `<span>${flagEmoji(cached.countryCode)} <strong>${escHtml(loc || "Unknown")}</strong></span>${ispPart ? `<span class="geo-isp">• ${escHtml(ispPart)}</span>` : ""}`;
+  }
+  if (geoFailed.has(ip)) {
+    return `<span class="geo-isp">GeoIP unavailable</span>`;
+  }
+  return `<span class="geo-isp">Pending GeoIP lookup…</span>`;
+}
+
+function enqueueGeoLookups(ips) {
+  for (const ip of ips) {
+    if (!ip || isPrivateIp(ip) || geoCache[ip] || geoFailed.has(ip)) continue;
+    if (!geoQueue.includes(ip)) geoQueue.push(ip);
+  }
+  pumpGeoQueue();
+}
+
+function pumpGeoQueue() {
+  while (geoActive < GEO_CONCURRENCY && geoQueue.length > 0) {
+    const ip = geoQueue.shift();
+    if (!ip || isPrivateIp(ip) || geoCache[ip] || geoFailed.has(ip)) continue;
+    geoActive++;
+    fetchGeo(ip)
+      .then((info) => {
+        if (!info) geoFailed.add(ip);
+        updateGeoDomForIp(ip);
+      })
+      .finally(() => {
+        geoActive--;
+        pumpGeoQueue();
+      });
+  }
+}
+
+function updateGeoDomForIp(ip) {
+  const safeSel = document.querySelectorAll(`[data-geo-ip="${cssEscapeAttr(ip)}"]`);
+  if (!safeSel.length) return;
+  const html = renderGeoHtml(ip);
+  safeSel.forEach(el => { el.innerHTML = html; });
+}
+
+function cssEscapeAttr(s) {
+  return String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+}
+
+async function fetchGeo(ip) {
+  try {
+    const res = await fetch("https://ipwho.is/" + encodeURIComponent(ip));
+    const d = await res.json();
+    if (d && d.success) {
+      const info = {
+        country: d.country || "Unknown",
+        countryCode: d.country_code || "",
+        city: d.city || "",
+        isp: (d.connection && (d.connection.org || d.connection.isp)) || "",
+        as: (d.connection && d.connection.asn) ? ("AS" + d.connection.asn) : ""
+      };
+      geoCache[ip] = info;
+      saveGeoCache();
+      return info;
+    }
+  } catch (e) {}
+
+  try {
+    const safeIp = ip.replace(/[^A-Za-z0-9.:]/g, "");
+    const geoUrl = `http://ip-api.com/json/${safeIp}?fields=status,country,countryCode,city,isp,org,as`;
+    const geoCmd = `
+      export PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:$PATH
+      if command -v curl >/dev/null 2>&1; then curl -fsSL -m 4 "${geoUrl}" 2>/dev/null && exit 0; fi
+      for _b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
+        if [ -x "$_b" ]; then "$_b" wget -qO- "${geoUrl}" 2>/dev/null && exit 0; fi
+      done
+      toybox wget -qO- "${geoUrl}" 2>/dev/null || wget -qO- "${geoUrl}" 2>/dev/null
+    `;
+    const sh = await execRoot(geoCmd, 8000);
+    if (sh.stdout) {
+      const d = JSON.parse(sh.stdout);
+      if (d && d.status === "success") {
+        const info = {
+          country: d.country || "Unknown",
+          countryCode: d.countryCode || "",
+          city: d.city || "",
+          isp: d.org || d.isp || "",
+          as: d.as || ""
+        };
+        geoCache[ip] = info;
+        saveGeoCache();
+        return info;
+      }
+    }
+  } catch (e) {}
+
+  return null;
+}
+
+function renderKillSwitchUI() {
+  const bar = document.getElementById("ksBar");
+  const pill = document.getElementById("ksPill");
+  const sub = document.getElementById("ksSub");
+  const btn = document.getElementById("btnKsToggle");
+  const sel = document.getElementById("selDelay");
+
+  if (["10", "15", "30", "60"].includes(String(ksDelay))) {
+    sel.value = String(ksDelay);
+  }
+
+  if (ksArmed) {
+    bar.className = "ks-bar armed";
+    pill.textContent = "ARMED";
+    pill.className = "ks-pill on";
+    sub.textContent = `Baseline: ${ksBaseline} • Cuts Wi-Fi & shuts down in ${ksDelay}s on non-whitelisted login`;
+    btn.textContent = "Disarm";
+    btn.className = "disarm-btn";
+  } else {
+    bar.className = "ks-bar";
+    pill.textContent = "DISARMED";
+    pill.className = "ks-pill off";
+    sub.textContent = `Off by default • Current logins: ${currentLoginCount} • Delay: ${ksDelay}s`;
+    btn.textContent = "Arm";
+    btn.className = "arm-btn";
+  }
+}
+
+async function updateDelay(val) {
+  const sec = parseInt(val, 10) || 15;
+  const res = await execRoot(`echo "${sec}" > "${DELAY_FILE}" && chmod 600 "${DELAY_FILE}" && echo OK`, 8000);
+  if (res.errno !== 0 || !res.stdout.includes("OK")) {
+    showToast("Failed to update delay: " + (res.stderr || res.errno));
+    renderKillSwitchUI();
+    return;
+  }
+  ksDelay = sec;
+  renderKillSwitchUI();
+  showToast(`Shutdown delay set to ${sec}s`);
+}
+
+async function cancelShutdown() {
+  const res = await execRoot(`export PATH=/system/bin:/system/xbin:/product/bin:$PATH; rm -f "${PENDING_FILE}"; ip link set wlan0 up 2>/dev/null; svc wifi enable 2>/dev/null; cmd wifi set-wifi-enabled enabled 2>/dev/null; svc data enable 2>/dev/null; echo OK`, 10000);
+  if (res.errno !== 0 || !res.stdout.includes("OK")) {
+    showToast("Cancel failed: " + (res.stderr || res.errno));
+    return;
+  }
+  document.getElementById("pendingBar").style.display = "none";
+  showToast("Shutdown cancelled & Wi-Fi re-enabled");
+}
+
+async function toggleKillSwitch() {
+  if (ksArmed) {
+    const res = await execRoot(`rm -f "${ARM_FLAG}" && printf '[%s] KS_DISARMED_WEBUI\\n' "$(date '+%Y-%m-%d %H:%M:%S')" >> "${DBG_LOG}" && echo DISARMED_OK`, 8000);
+    if (res.errno !== 0 || !res.stdout.includes("DISARMED_OK")) {
+      showToast("Disarm failed: " + (res.stderr || res.errno));
+      return;
+    }
+    ksArmed = false;
+    renderKillSwitchUI();
+    showToast("Kill-switch DISARMED");
+  } else {
+    const cmd = `
+      export PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:$PATH
+      CNT="${currentLoginCount}"
+      if [ -s "${SUMMARY_CACHE}" ]; then
+        _sc=$(head -n 1 "${SUMMARY_CACHE}" 2>/dev/null | cut -d'|' -f5 | tr -cd '0-9')
+        [ -n "$_sc" ] && CNT="$_sc"
+      fi
+      echo "$CNT" > "${BASELINE_FILE}" || exit 1
+      chmod 600 "${BASELINE_FILE}" 2>/dev/null
+      touch "${ARM_FLAG}" || exit 1
+      chmod 600 "${ARM_FLAG}" 2>/dev/null
+      printf '[%s] KS_ARMED_WEBUI baseline=%s delay=%s\\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$CNT" "${ksDelay}" >> "${DBG_LOG}"
+      echo "ARMED_OK|$CNT"
+    `;
+    const res = await execRoot(cmd, 10000);
+    const okLine = (res.stdout || "").split("\n").find(l => l.startsWith("ARMED_OK|"));
+    if (res.errno !== 0 || !okLine) {
+      showToast("Arm failed: " + (res.stderr || res.errno));
+      return;
+    }
+    const parsed = parseInt(okLine.split("|")[1], 10);
+    ksBaseline = isNaN(parsed) ? currentLoginCount : parsed;
+    ksArmed = true;
+    renderKillSwitchUI();
+    showToast(`Armed! Triggers if logins > ${ksBaseline}`);
+  }
+}
+
+async function clearLogs() {
+  const btn = document.getElementById("btnClear");
+  if (!clearArmed) {
+    clearArmed = true;
+    btn.textContent = "Confirm?";
+    btn.className = "danger-confirm";
+    clearTimeout(window._clrT);
+    window._clrT = setTimeout(() => {
+      clearArmed = false;
+      btn.textContent = "Clear";
+      btn.className = "danger";
+    }, 3500);
+    return;
+  }
+  clearTimeout(window._clrT);
+  clearArmed = false;
+  btn.textContent = "Clear";
+  btn.className = "danger";
+
+  const clrRes = await execRoot(`: > "${AUTH_LOG}"; rm -f "${AUTH_LOG}.old" "${AUTH_LOG}.tmp" "${STATS_CACHE}" "${SUMMARY_CACHE}" "${FAST_LOG}" "${FAST_CURSOR}" "${PROG_FILE}" "${BG_ERR_FILE}" "/data/adb/vddropbear-sync.progress"; echo 0 > "${BASELINE_FILE}"; echo OK`, 10000);
+  if (clrRes.errno !== 0 || !clrRes.stdout.includes("OK")) {
+    showToast("Clear failed: " + (clrRes.stderr || clrRes.errno));
+    return;
+  }
+  ksBaseline = 0;
+  currentLoginCount = 0;
+  totalUniqueIps = 0;
+  lastAuthMeta = "";
+  lastStatsMeta = "";
+  lastFeedMeta = "";
+  statsBusy = false;
+  cacheExists = false;
+  summaryExists = false;
+  cachedLogSize = 0;
+  isBuildingBg = false;
+  allIps = [];
+  feedLines = [];
+  ipPageLimit = PAGE_SIZE;
+
+  document.getElementById("stConn").textContent = "0";
+  document.getElementById("stIps").textContent = "0";
+  document.getElementById("stFail").textContent = "0";
+  document.getElementById("stOk").textContent = "0";
+  document.getElementById("logSizePill").textContent = "0 KB";
+  document.getElementById("cntIpsTab").textContent = "0";
+  document.getElementById("cntFeedTab").textContent = "0";
+
+  renderKillSwitchUI();
+  renderIps();
+  renderFeed();
+  showToast("Live logs & cache cleared (/sdcard kept)");
+  loadAll(true);
+}
+
+function switchTab(tab) {
+  if (showingSettings) toggleSettingsView(false);
+  activeTab = tab;
+  document.getElementById("tabIps").classList.toggle("active", tab === "ips");
+  document.getElementById("tabFeed").classList.toggle("active", tab === "feed");
+  document.getElementById("tabOff").classList.toggle("active", tab === "off");
+  document.getElementById("viewIpsWrap").style.display = tab === "ips" ? "block" : "none";
+  document.getElementById("viewFeedWrap").style.display = tab === "feed" ? "block" : "none";
+  document.getElementById("viewOffWrap").style.display = tab === "off" ? "block" : "none";
+}
+
+function updateNestedSyncUI() {
+  const fastOn = document.getElementById("togFastLog").checked;
+  const row = document.getElementById("bgSyncRow");
+  const bg = document.getElementById("togBgSync");
+  const sel = document.getElementById("selSyncInterval");
+  row.classList.toggle("disabled", !fastOn);
+  bg.disabled = !fastOn;
+  sel.disabled = !fastOn;
+  const ispEl = document.getElementById("togIspWl");
+  const ispOn = ispEl ? ispEl.checked : false;
+  const ispRow = document.getElementById("ispWlRow");
+  const ispInp = document.getElementById("inpWlIsp");
+  const ispBtn = document.getElementById("btnAddIspWl");
+  if (ispRow) ispRow.classList.toggle("disabled", !ispOn);
+  if (ispInp) ispInp.disabled = !ispOn;
+  if (ispBtn) ispBtn.disabled = !ispOn;
+}
+
+function toggleSettingsView(forceState) {
+  showingSettings = (typeof forceState === "boolean") ? forceState : !showingSettings;
+  document.getElementById("dashboardWrap").style.display = showingSettings ? "none" : "block";
+  document.getElementById("settingsWrap").style.display = showingSettings ? "block" : "none";
+  document.getElementById("btnSettings").classList.toggle("active-tab", showingSettings);
+  if (showingSettings) {
+    loadSettingsStatus();
+    loadSecurityLists();
+  }
+}
+
+async function loadSettingsStatus() {
+  const cmd = `
+    export PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:$PATH
+    BB=""
+    for _b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
+      [ -x "$_b" ] && BB="$_b" && break
+    done
+    _sz() { if [ -s "$1" ]; then if [ -n "$BB" ]; then "$BB" stat -c '%s' "$1" 2>/dev/null; else toybox stat -c '%s' "$1" 2>/dev/null; fi; else echo 0; fi; }
+    _head() { if [ -n "$BB" ]; then "$BB" head "$@"; else toybox head "$@"; fi; }
+    C_EN=1; P_FL=0; B_EN=0; B_IV=60; T150=1; A_AS=0; I_WL=0
+    if [ -s "${SETTINGS_FILE}" ]; then
+      while IFS= read -r _sl || [ -n "$_sl" ]; do
+        case "$_sl" in
+          CACHE_ENABLED=0) C_EN=0 ;;
+          CACHE_ENABLED=1) C_EN=1 ;;
+          PERSIST_FAST_LOG=0) P_FL=0 ;;
+          PERSIST_FAST_LOG=1) P_FL=1 ;;
+          BG_SYNC_ENABLED=0) B_EN=0 ;;
+          BG_SYNC_ENABLED=1) B_EN=1 ;;
+          BG_SYNC_INTERVAL=*) B_IV="\${_sl#BG_SYNC_INTERVAL=}" ;;
+          TOP150_ONLY=0) T150=0 ;;
+          TOP150_ONLY=1) T150=1 ;;
+          ABUSE_AUTOSCAN=0) A_AS=0 ;;
+          ABUSE_AUTOSCAN=1) A_AS=1 ;;
+          ISP_WHITELIST_ENABLED=0) I_WL=0 ;;
+          ISP_WHITELIST_ENABLED=1) I_WL=1 ;;
+        esac
+      done < "${SETTINGS_FILE}"
+    fi
+    echo "C_EN=$C_EN"
+    echo "P_FL=$P_FL"
+    echo "B_EN=$B_EN"
+    echo "B_IV=$B_IV"
+    echo "T150=$T150"
+    echo "A_AS=$A_AS"
+    echo "I_WL=$I_WL"
+    _acnt=0
+    [ -s "${ABUSE_CACHE_FILE}" ] && _acnt=$(wc -l < "${ABUSE_CACHE_FILE}" 2>/dev/null | tr -cd '0-9')
+    echo "ABUSE_CNT=\${_acnt:-0}"
+    _aq=0
+    _today=$(date '+%Y-%m-%d' 2>/dev/null)
+    if [ -s "${ABUSE_QUOTA_FILE}" ]; then
+      _ql=$(_head -n 1 "${ABUSE_QUOTA_FILE}" 2>/dev/null)
+      _qd="\${_ql%%|*}"
+      _qr="\${_ql#*|}"
+      case "$_qr" in ''|*[!0-9]*) _qr=0 ;; esac
+      [ "$_qd" = "$_today" ] && _aq="$_qr"
+    fi
+    echo "ABUSE_QUOTA=$_aq"
+    echo "ST_SZ=$(_sz "${STATS_CACHE}")"
+    echo "SUM_SZ=$(_sz "${SUMMARY_CACHE}")"
+    echo "FL_SZ=$(_sz "${FAST_LOG}")"
+    echo "CUR=$([ -s "${FAST_CURSOR}" ] && _head -n 1 "${FAST_CURSOR}" 2>/dev/null || echo NONE)"
+    SPID=""
+    if [ -f "${SYNC_PID_FILE}" ]; then
+      _sp=$(tr -cd '0-9' < "${SYNC_PID_FILE}" 2>/dev/null)
+      if [ -n "$_sp" ] && [ -d "/proc/$_sp" ]; then
+        _scmd=$(tr '\\000' ' ' < "/proc/$_sp/cmdline" 2>/dev/null)
+        case "$_scmd" in *sync-cache.sh*|*vddropbear*) SPID="$_sp" ;; esac
+      fi
+    fi
+    echo "SPID=$SPID"
+    if [ -s "${ABUSE_KEY_FILE}" ]; then
+      _ak=$(tr -cd 'A-Za-z0-9_-' < "${ABUSE_KEY_FILE}" 2>/dev/null)
+      if [ -n "$_ak" ]; then
+        echo "ABUSE_OK=1"
+        _len=$(printf '%s' "$_ak" | wc -c | tr -cd '0-9')
+        if [ "\${_len:-0}" -ge 4 ]; then
+          echo "ABUSE_LAST4=$(printf '%s' "$_ak" | tail -c 4)"
+        else
+          echo "ABUSE_LAST4=****"
+        fi
+      else
+        echo "ABUSE_OK=0"
+      fi
+    else
+      echo "ABUSE_OK=0"
+    fi
+  `;
+  const res = await execRoot(cmd, 12000);
+  if (res.errno !== 0 && !res.stdout) return;
+  const kv = {};
+  for (const raw of res.stdout.split("\n")) {
+    const line = raw.replace(/\r$/, "");
+    const eq = line.indexOf("=");
+    if (eq > 0) kv[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+  }
+
+  cacheEnabled = (kv.C_EN !== "0");
+  persistFastLog = (kv.P_FL === "1");
+  bgSyncEnabled = (kv.B_EN === "1");
+  top150Only = (kv.T150 !== "0");
+  ispWhitelistEnabled = (kv.I_WL === "1");
+  const iv = parseInt(kv.B_IV, 10);
+  bgSyncInterval = [30, 60, 120, 300].includes(iv) ? iv : 60;
+
+  document.getElementById("togCache").checked = cacheEnabled;
+  document.getElementById("togFastLog").checked = persistFastLog;
+  document.getElementById("togBgSync").checked = bgSyncEnabled;
+  document.getElementById("selSyncInterval").value = String(bgSyncInterval);
+  document.getElementById("togTop150").checked = top150Only;
+  const togIsp = document.getElementById("togIspWl");
+  if (togIsp) togIsp.checked = ispWhitelistEnabled;
+  updateNestedSyncUI();
+
+  const stSz = parseInt(kv.ST_SZ, 10) || 0;
+  const sumSz = parseInt(kv.SUM_SZ, 10) || 0;
+  document.getElementById("cfgStatsSz").textContent = (stSz + sumSz) > 0
+    ? `${formatBytes(stSz)} stats • ${formatBytes(sumSz)} sum`
+    : "Empty / off";
+
+  const flSz = parseInt(kv.FL_SZ, 10) || 0;
+  let fastInfo = flSz > 0 ? formatBytes(flSz) : "Not built";
+  let lastSyncStr = "";
+  if (kv.CUR && kv.CUR !== "NONE" && kv.CUR.includes("|")) {
+    const cp = kv.CUR.split("|");
+    const cLines = parseInt(cp[0], 10) || 0;
+    const cEp = parseInt(cp[2], 10) || 0;
+    if (cLines > 0) fastInfo += ` • Line ${cLines.toLocaleString()}`;
+    if (cEp > 0) {
+      const d = new Date(cEp * 1000);
+      lastSyncStr = ` • ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
+    }
+  }
+  document.getElementById("cfgFastInfo").textContent = fastInfo;
+
+  const spid = kv.SPID || "";
+  document.getElementById("cfgBgStatus").textContent = spid
+    ? `Running (PID ${spid})${lastSyncStr}`
+    : `Stopped${lastSyncStr}`;
+
+  hasAbuseKey = (kv.ABUSE_OK === "1");
+  abuseAutoScan = (kv.A_AS === "1");
+  abuseKeyHint = kv.ABUSE_LAST4 || "";
+  document.getElementById("togAbuseAuto").checked = abuseAutoScan;
+  const aCnt = parseInt(kv.ABUSE_CNT, 10) || 0;
+  const aQuota = parseInt(kv.ABUSE_QUOTA, 10) || 0;
+  const aMetaEl = document.getElementById("cfgAbuseMeta");
+  if (aMetaEl) aMetaEl.textContent = `Cached: ${aCnt.toLocaleString()} IPs • Today: ${aQuota}/${ABUSE_DAILY_CAP}`;
+  const kBadge = document.getElementById("cfgAbuseStatus");
+  const kInp = document.getElementById("inpAbuseKey");
+  if (hasAbuseKey) {
+    kBadge.textContent = abuseKeyHint ? `Configured (••••${abuseKeyHint})` : "Configured";
+    kBadge.className = "key-status ok";
+    kInp.placeholder = "Key saved — paste new key to replace";
+  } else {
+    kBadge.textContent = "Not set";
+    kBadge.className = "key-status off";
+    kInp.placeholder = "Paste AbuseIPDB API key…";
+  }
+}
+
+function toggleKeyVisibility() {
+  const inp = document.getElementById("inpAbuseKey");
+  const btn = document.getElementById("btnToggleKeyVis");
+  if (inp.type === "password") {
+    inp.type = "text";
+    btn.textContent = "Hide";
+  } else {
+    inp.type = "password";
+    btn.textContent = "Show";
+  }
+}
+
+async function saveAbuseKey() {
+  const inp = document.getElementById("inpAbuseKey");
+  const key = (inp.value || "").trim();
+  if (!/^[A-Za-z0-9_-]{20,256}$/.test(key)) {
+    showToast("Invalid API key format (20–256 alphanumeric chars)");
+    return;
+  }
+  const res = await execRoot(`printf '%s' "${key}" > "${ABUSE_KEY_FILE}" && chmod 600 "${ABUSE_KEY_FILE}" && echo KEY_SAVED`, 8000);
+  if (res.errno !== 0 || !res.stdout.includes("KEY_SAVED")) {
+    showToast("Failed to save key: " + (res.stderr || res.errno));
+    return;
+  }
+  inp.value = "";
+  inp.type = "password";
+  document.getElementById("btnToggleKeyVis").textContent = "Show";
+  hasAbuseKey = true;
+  abuseKeyHint = key.slice(-4);
+  showToast("AbuseIPDB API key saved");
+  await loadSettingsStatus();
+}
+
+async function removeAbuseKey() {
+  const res = await execRoot(`rm -f "${ABUSE_KEY_FILE}" && echo KEY_REMOVED`, 8000);
+  if (res.errno !== 0 || !res.stdout.includes("KEY_REMOVED")) {
+    showToast("Failed to remove key: " + (res.stderr || res.errno));
+    return;
+  }
+  hasAbuseKey = false;
+  abuseKeyHint = "";
+  document.getElementById("inpAbuseKey").value = "";
+  showToast("AbuseIPDB API key removed");
+  await loadSettingsStatus();
+}
+
+function sanitizeCacheField(s) {
+  return String(s == null ? "" : s)
+    .replace(/[|\r\n`$"\\']/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120);
+}
+
+function parseAbuseCacheLine(line) {
+  const p = String(line || "").split("|");
+  if (p.length < 9) return false;
+  const ip = (p[0] || "").trim();
+  if (!/^[0-9a-fA-F.:]+$/.test(ip)) return false;
+  const score = parseInt(p[1], 10);
+  if (Number.isNaN(score)) return false;
+  abuseCache[ip] = {
+    abuseConfidenceScore: Math.max(0, Math.min(100, score)),
+    totalReports: parseInt(p[2], 10) || 0,
+    numDistinctUsers: parseInt(p[3], 10) || 0,
+    lastReportedAt: p[4] || null,
+    isWhitelisted: p[5] === "1",
+    usageType: p[6] || "",
+    isp: p[7] || "",
+    domain: p[8] || "",
+    checkedAt: parseInt(p[9], 10) || 0
+  };
+  abuseCacheChecked.add(ip);
+  return true;
+}
+
+async function saveAbuseCacheEntry(ip, d) {
+  if (!/^[0-9a-fA-F.:]+$/.test(ip || "") || !d) return;
+  const sc = Math.max(0, Math.min(100, parseInt(d.abuseConfidenceScore, 10) || 0));
+  const tr = Math.max(0, parseInt(d.totalReports, 10) || 0);
+  const du = Math.max(0, parseInt(d.numDistinctUsers, 10) || 0);
+  const lr = sanitizeCacheField(d.lastReportedAt || "");
+  const wl = d.isWhitelisted ? "1" : "0";
+  const ut = sanitizeCacheField(d.usageType || "");
+  const isp = sanitizeCacheField(d.isp || "");
+  const dm = sanitizeCacheField(d.domain || "");
+  const ep = Math.floor(Date.now() / 1000);
+  const rec = `${ip}|${sc}|${tr}|${du}|${lr}|${wl}|${ut}|${isp}|${dm}|${ep}`;
+  const cmd = `
+    export PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:$PATH
+    BB=""
+    for _b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
+      [ -x "$_b" ] && BB="$_b" && break
+    done
+    _awk() { if [ -n "$BB" ]; then "$BB" awk "$@"; elif command -v awk >/dev/null 2>&1; then awk "$@"; else toybox awk "$@"; fi; }
+    _locked=0
+    _t=0
+    while [ "$_t" -lt 10 ]; do
+      if mkdir "${ABUSE_LOCK_DIR}" 2>/dev/null; then _locked=1; break; fi
+      _anow=$(date '+%s' 2>/dev/null)
+      _alts=$([ -n "$BB" ] && "$BB" stat -c '%Y' "${ABUSE_LOCK_DIR}" 2>/dev/null || toybox stat -c '%Y' "${ABUSE_LOCK_DIR}" 2>/dev/null)
+      case "$_anow" in ''|*[!0-9]*) _anow=0 ;; esac
+      case "$_alts" in ''|*[!0-9]*) _alts=0 ;; esac
+      if [ "$_anow" -gt 0 ] && [ "$_alts" -gt 0 ] && [ $((_anow - _alts)) -gt 60 ]; then
+        rmdir "${ABUSE_LOCK_DIR}" 2>/dev/null
+        continue
+      fi
+      sleep 1
+      _t=$((_t + 1))
+    done
+    [ "$_locked" -eq 1 ] || exit 1
+    _tmp="${ABUSE_CACHE_FILE}.tmp.$$"
+    _ok=0
+    if [ -s "${ABUSE_CACHE_FILE}" ]; then
+      if _awk -F'|' -v ip="${ip}" '\$1 != ip' "${ABUSE_CACHE_FILE}" > "$_tmp" 2>/dev/null; then _ok=1; fi
+    else
+      if : > "$_tmp" 2>/dev/null; then _ok=1; fi
+    fi
+    if [ "$_ok" -eq 1 ] && printf '%s\\n' '${rec}' >> "$_tmp" 2>/dev/null; then
+      mv -f "$_tmp" "${ABUSE_CACHE_FILE}" 2>/dev/null
+      chmod 600 "${ABUSE_CACHE_FILE}" 2>/dev/null
+    else
+      rm -f "$_tmp" 2>/dev/null
+    fi
+    rmdir "${ABUSE_LOCK_DIR}" 2>/dev/null
+  `;
+  await execRoot(cmd, 8000);
+}
+
+async function hydrateAbuseCacheForIps(ips) {
+  if (_abuseHydrateBusy || !ips || !ips.length) return;
+  const need = [];
+  const seen = new Set();
+  for (const ip of ips) {
+    if (!ip || isPrivateIp(ip) || abuseCache[ip] || abuseCacheChecked.has(ip) || seen.has(ip)) continue;
+    if (!/^[0-9a-fA-F.:]+$/.test(ip)) continue;
+    seen.add(ip);
+    need.push(ip);
+    if (need.length >= 150) break;
+  }
+  if (!need.length) return;
+  _abuseHydrateBusy = true;
+  try {
+    const ipList = need.join("\n");
+    const cmd = `
+      export PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:$PATH
+      [ -s "${ABUSE_CACHE_FILE}" ] || exit 0
+      BB=""
+      for _b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
+        [ -x "$_b" ] && BB="$_b" && break
+      done
+      _awk() { if [ -n "$BB" ]; then "$BB" awk "$@"; elif command -v awk >/dev/null 2>&1; then awk "$@"; else toybox awk "$@"; fi; }
+      _pat="/data/adb/vddropbear-ah.$$"
+      cat > "$_pat" <<'EOF'
+${ipList}
+EOF
+      _awk -F'|' 'NR==FNR { want[$0]=1; next } want[$1] { print }' "$_pat" "${ABUSE_CACHE_FILE}" 2>/dev/null
+      rm -f "$_pat" 2>/dev/null
+    `;
+    const res = await execRoot(cmd, 10000);
+    if (res.errno !== 0) return;
+    for (const ip of need) abuseCacheChecked.add(ip);
+    if (!res.stdout) return;
+    let added = false;
+    for (const raw of res.stdout.split("\n")) {
+      const line = raw.replace(/\r$/, "").trim();
+      if (line && parseAbuseCacheLine(line)) added = true;
+    }
+    if (added) renderIps();
+  } finally {
+    _abuseHydrateBusy = false;
+  }
+}
+
+function isValidIpStr(ip) {
+  if (!ip || ip.length < 2 || ip.length > 45) return false;
+  return /^[0-9a-fA-F.:]+$/.test(ip) && (ip.includes(".") || ip.includes(":"));
+}
+
+function sanitizeIspEntry(s) {
+  return String(s == null ? "" : s)
+    .replace(/[\r\n|'"`$\\]/g, "")
+    .trim()
+    .slice(0, 80);
+}
+
+async function loadSecurityLists() {
+  const cmd = `
+    echo "__IPWL_START__"
+    [ -s "${IP_WHITELIST_FILE}" ] && cat "${IP_WHITELIST_FILE}" 2>/dev/null | tr -d '\\r'
+    echo "__IPWL_END__"
+    echo "__ISPWL_START__"
+    [ -s "${ISP_WHITELIST_FILE}" ] && cat "${ISP_WHITELIST_FILE}" 2>/dev/null | tr -d '\\r'
+    echo "__ISPWL_END__"
+    echo "__BLK_START__"
+    [ -s "${BLOCKED_IPS_FILE}" ] && cat "${BLOCKED_IPS_FILE}" 2>/dev/null | tr -d '\\r'
+    echo "__BLK_END__"
+  `;
+  const res = await execRoot(cmd, 8000);
+  if (res.errno !== 0 && !res.stdout) return;
+  const newIpWl = new Set();
+  const newIspWl = [];
+  const newBlk = new Set();
+  let sec = "";
+  for (const raw of (res.stdout || "").split("\n")) {
+    const line = raw.replace(/\r$/, "").trim();
+    if (line === "__IPWL_START__") { sec = "ipwl"; continue; }
+    if (line === "__IPWL_END__" || line === "__ISPWL_END__" || line === "__BLK_END__") { sec = ""; continue; }
+    if (line === "__ISPWL_START__") { sec = "ispwl"; continue; }
+    if (line === "__BLK_START__") { sec = "blk"; continue; }
+    if (!line || line.startsWith("#")) continue;
+    if (sec === "ipwl" && isValidIpStr(line)) newIpWl.add(line);
+    else if (sec === "ispwl") newIspWl.push(line);
+    else if (sec === "blk" && isValidIpStr(line)) newBlk.add(line);
+  }
+  ipWhitelistSet = newIpWl;
+  ispWhitelist = newIspWl;
+  blockedIpsSet = newBlk;
+  renderSecurityLists();
+  renderIps();
+}
+
+function renderSecurityLists() {
+  const ipBox = document.getElementById("wlIpChips");
+  if (ipBox) {
+    const ips = Array.from(ipWhitelistSet).sort();
+    ipBox.innerHTML = ips.length
+      ? ips.map(ip => `<span class="list-chip">${escHtml(ip)}<button type="button" data-ip="${escHtml(ip)}" onclick="removeIpWhitelist(this.dataset.ip)" aria-label="Remove IP">×</button></span>`).join("")
+      : `<span class="cfg-desc" style="margin:0;">No exact IPs whitelisted.</span>`;
+  }
+  const ispBox = document.getElementById("wlIspChips");
+  if (ispBox) {
+    ispBox.innerHTML = ispWhitelist.length
+      ? ispWhitelist.map((pat, idx) => `<span class="list-chip">${escHtml(pat)}<button type="button" data-idx="${idx}" onclick="removeIspWhitelist(Number(this.dataset.idx))" aria-label="Remove ISP">×</button></span>`).join("")
+      : `<span class="cfg-desc" style="margin:0;">No ISP patterns configured.</span>`;
+  }
+  const blkBox = document.getElementById("blockedIpChips");
+  const blkCnt = document.getElementById("cfgBlkCount");
+  const blks = Array.from(blockedIpsSet).sort();
+  if (blkCnt) {
+    blkCnt.textContent = String(blks.length);
+    blkCnt.className = "key-status " + (blks.length > 0 ? "ok" : "off");
+  }
+  if (blkBox) {
+    blkBox.innerHTML = blks.length
+      ? blks.map(ip => `<span class="list-chip">${escHtml(ip)}<button type="button" data-ip="${escHtml(ip)}" onclick="toggleBlockIp(this.dataset.ip)" aria-label="Unblock IP">×</button></span>`).join("")
+      : `<span class="cfg-desc" style="margin:0;">No IPs manually blocked.</span>`;
+  }
+}
+
+async function writeLinesFile(path, lines) {
+  const body = lines.map(l => String(l)).join("\n") + (lines.length ? "\n" : "");
+  const cmd = `
+    _tmp="${path}.tmp.$$"
+    cat > "$_tmp" <<'__VDD_EOF__'
+${body}__VDD_EOF__
+    mv -f "$_tmp" "${path}" && chmod 600 "${path}" && echo WRITE_OK
+  `;
+  const res = await execRoot(cmd, 8000);
+  return res.errno === 0 && (res.stdout || "").includes("WRITE_OK");
+}
+
+async function addIpWhitelist(explicitIp) {
+  const inp = document.getElementById("inpWlIp");
+  const ip = (explicitIp || (inp && inp.value) || "").trim();
+  if (!isValidIpStr(ip)) { showToast("Invalid IPv4/IPv6 address"); return; }
+  if (blockedIpsSet.has(ip)) { showToast("Unblock this IP before whitelisting it"); return; }
+  if (ipWhitelistSet.has(ip)) { showToast("IP already whitelisted"); return; }
+  const next = Array.from(ipWhitelistSet);
+  next.push(ip);
+  const ok = await writeLinesFile(IP_WHITELIST_FILE, ["# VD Dropbear IP Whitelist (one exact IPv4/IPv6 per line)", ...next]);
+  if (!ok) { showToast("Failed to save IP whitelist"); return; }
+  ipWhitelistSet.add(ip);
+  if (!explicitIp && inp) inp.value = "";
+  renderSecurityLists();
+  renderIps();
+  showToast(`Whitelisted ${ip}`);
+}
+
+async function removeIpWhitelist(ip) {
+  if (!ipWhitelistSet.has(ip)) return;
+  const next = Array.from(ipWhitelistSet).filter(x => x !== ip);
+  const ok = await writeLinesFile(IP_WHITELIST_FILE, ["# VD Dropbear IP Whitelist (one exact IPv4/IPv6 per line)", ...next]);
+  if (!ok) { showToast("Failed to update IP whitelist"); return; }
+  ipWhitelistSet.delete(ip);
+  renderSecurityLists();
+  renderIps();
+  showToast(`Removed ${ip} from whitelist`);
+}
+
+function toggleWhitelistIp(ip) {
+  if (ipWhitelistSet.has(ip)) removeIpWhitelist(ip);
+  else addIpWhitelist(ip);
+}
+
+async function addIspWhitelist() {
+  const inp = document.getElementById("inpWlIsp");
+  const pat = sanitizeIspEntry(inp && inp.value);
+  if (!pat || pat.length < 2) { showToast("Enter at least 2 valid characters"); return; }
+  if (ispWhitelist.some(x => x.toLowerCase() === pat.toLowerCase())) { showToast("ISP entry already exists"); return; }
+  const next = ispWhitelist.concat([pat]);
+  const ok = await writeLinesFile(ISP_WHITELIST_FILE, ["# VD Dropbear ISP/Country Whitelist", ...next]);
+  if (!ok) { showToast("Failed to save ISP whitelist"); return; }
+  ispWhitelist = next;
+  if (inp) inp.value = "";
+  renderSecurityLists();
+  showToast(`Added ISP: ${pat}`);
+}
+
+async function removeIspWhitelist(idx) {
+  if (idx < 0 || idx >= ispWhitelist.length) return;
+  const removed = ispWhitelist[idx];
+  const next = ispWhitelist.filter((_, i) => i !== idx);
+  const ok = await writeLinesFile(ISP_WHITELIST_FILE, ["# VD Dropbear ISP/Country Whitelist", ...next]);
+  if (!ok) { showToast("Failed to update ISP whitelist"); return; }
+  ispWhitelist = next;
+  renderSecurityLists();
+  showToast(`Removed ISP: ${removed}`);
+}
+
+async function toggleBlockIp(ip) {
+  if (!isValidIpStr(ip)) { showToast("Invalid IP address"); return; }
+  if (isPrivateIp(ip)) { showToast("Refusing to block private/LAN IP"); return; }
+  const isBlk = blockedIpsSet.has(ip);
+  if (!isBlk && ipWhitelistSet.has(ip)) {
+    showToast("Remove from whitelist before blocking");
+    return;
+  }
+  const isV6 = ip.includes(":");
+  const tool = isV6 ? "ip6tables" : "iptables";
+  const fwCmd = isBlk
+    ? `while ${tool} -D INPUT -s "${ip}" -j DROP 2>/dev/null; do :; done; while ${tool} -D OUTPUT -d "${ip}" -j DROP 2>/dev/null; do :; done`
+    : `${tool} -C INPUT -s "${ip}" -j DROP 2>/dev/null || ${tool} -I INPUT -s "${ip}" -j DROP 2>/dev/null; ${tool} -C OUTPUT -d "${ip}" -j DROP 2>/dev/null || ${tool} -I OUTPUT -d "${ip}" -j DROP 2>/dev/null`;
+  const next = isBlk ? Array.from(blockedIpsSet).filter(x => x !== ip) : Array.from(blockedIpsSet).concat([ip]);
+  const body = next.join("\n") + (next.length ? "\n" : "");
+  const cmd = `
+    export PATH=/system/bin:/system/xbin:/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
+    ${fwCmd}
+    _tmp="${BLOCKED_IPS_FILE}.tmp.$$"
+    cat > "$_tmp" <<'__VDD_EOF__'
+${body}__VDD_EOF__
+    mv -f "$_tmp" "${BLOCKED_IPS_FILE}" && chmod 600 "${BLOCKED_IPS_FILE}" && echo BLK_OK
+  `;
+  const res = await execRoot(cmd, 8000);
+  if (res.errno !== 0 || !(res.stdout || "").includes("BLK_OK")) {
+    showToast("Firewall update failed");
+    return;
+  }
+  if (isBlk) blockedIpsSet.delete(ip);
+  else blockedIpsSet.add(ip);
+  renderSecurityLists();
+  renderIps();
+  showToast(isBlk ? `Unblocked ${ip}` : `Blocked ${ip} (persistent)`);
+}
+
+async function unblockAllIps() {
+  if (!blockedIpsSet.size) { showToast("No IPs are blocked"); return; }
+  const btn = document.getElementById("btnUnblockAll");
+  if (!unblockAllArmed) {
+    unblockAllArmed = true;
+    if (btn) btn.textContent = "Tap again to confirm";
+    setTimeout(() => {
+      unblockAllArmed = false;
+      if (btn) btn.textContent = "Unblock All";
+    }, 3500);
+    return;
+  }
+  unblockAllArmed = false;
+  if (btn) btn.textContent = "Unblock All";
+  const ips = Array.from(blockedIpsSet);
+  const delCmds = ips.map(ip => {
+    const tool = ip.includes(":") ? "ip6tables" : "iptables";
+    return `while ${tool} -D INPUT -s "${ip}" -j DROP 2>/dev/null; do :; done; while ${tool} -D OUTPUT -d "${ip}" -j DROP 2>/dev/null; do :; done`;
+  }).join("\n");
+  const cmd = `
+    export PATH=/system/bin:/system/xbin:/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
+    ${delCmds}
+    : > "${BLOCKED_IPS_FILE}" && chmod 600 "${BLOCKED_IPS_FILE}" && echo UNBLK_ALL_OK
+  `;
+  const res = await execRoot(cmd, 12000);
+  if (res.errno !== 0 || !(res.stdout || "").includes("UNBLK_ALL_OK")) {
+    showToast("Failed to unblock all IPs");
+    return;
+  }
+  blockedIpsSet.clear();
+  renderSecurityLists();
+  renderIps();
+  showToast("All IPs unblocked");
+}
+
+function encodeFormVal(str) {
+  return encodeURIComponent(String(str || "")).replace(/[!'()*]/g, c => "%" + c.charCodeAt(0).toString(16).toUpperCase());
+}
+
+function closeAbuseModal() {
+  document.getElementById("abuseModal").style.display = "none";
+  activeAbuseIp = "";
+}
+
+function goToAbuseSettings() {
+  closeAbuseModal();
+  toggleSettingsView(true);
+  setTimeout(() => {
+    const inp = document.getElementById("inpAbuseKey");
+    if (inp) {
+      inp.scrollIntoView({ behavior: "smooth", block: "center" });
+      inp.focus();
+    }
+  }, 150);
+}
+
+function openAbuseCheck(ip) {
+  if (!/^[0-9a-fA-F.:]+$/.test(ip || "")) {
+    showToast("Invalid IP address");
+    return;
+  }
+  activeAbuseIp = ip;
+  const modal = document.getElementById("abuseModal");
+  const title = document.getElementById("abuseModalTitle");
+  const body = document.getElementById("abuseModalBody");
+  modal.style.display = "flex";
+
+  if (!hasAbuseKey) {
+    title.textContent = "AbuseIPDB Setup Required";
+    body.innerHTML = `
+      <div class="modal-msg info">No AbuseIPDB API key is configured yet. Checking and reporting IPs requires a free key (1,000 requests/day, no card).</div>
+      <ol class="modal-steps">
+        <li>Create a free account at <code>abuseipdb.com</code>.</li>
+        <li>Open <code>Account → API</code> and click <strong>Create Key</strong>.</li>
+        <li>Tap <strong>Open Settings</strong> below, paste the key into <strong>AbuseIPDB API</strong>, and hit <strong>Save Key</strong>.</li>
+      </ol>
+      <div class="modal-actions">
+        <button type="button" onclick="closeAbuseModal()">Close</button>
+        <button type="button" class="primary" onclick="goToAbuseSettings()">Open Settings</button>
+      </div>
+    `;
+    return;
+  }
+
+  title.textContent = ip;
+  if (abuseCache[ip]) {
+    renderAbuseResultModal(ip, abuseCache[ip]);
+    return;
+  }
+
+  body.innerHTML = `
+    <div style="padding:20px 0;text-align:center;">
+      <div class="load-spinner" style="width:34px;height:34px;margin-bottom:10px;"></div>
+      <div class="cfg-desc">Querying AbuseIPDB v2 API…</div>
+    </div>
+  `;
+  queryAbuseIp(ip);
+}
+
+async function queryAbuseIp(ip) {
+  const reqId = ++abuseReqSeq;
+  const safeIp = ip.replace(/[^0-9a-fA-F.:]/g, "");
+  const url = `https://api.abuseipdb.com/api/v2/check?ipAddress=${encodeFormVal(safeIp)}&maxAgeInDays=90`;
+  const cmd = `
+    export PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:$PATH
+    if [ ! -s "${ABUSE_KEY_FILE}" ]; then echo "NO_KEY"; exit 0; fi
+    KEY=$(tr -cd 'A-Za-z0-9_-' < "${ABUSE_KEY_FILE}" 2>/dev/null)
+    if [ -z "$KEY" ]; then echo "NO_KEY"; exit 0; fi
+    _err="/data/adb/vddropbear-abuse.err.$$"
+    if command -v curl >/dev/null 2>&1; then
+      _body=$(curl -sS -m 10 -G -H "Key: $KEY" -H "Accept: application/json" -w "\\n__HTTP_CODE__:%{http_code}" "${url}" 2>"$_err")
+      _rc=$?
+      rm -f "$_err" 2>/dev/null
+      if [ "$_rc" -eq 0 ]; then printf '%s\\n' "$_body"; exit 0; fi
+      echo "HTTP_ERR|curl exit $_rc"
+      exit 0
+    fi
+    BB=""
+    for _b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
+      [ -x "$_b" ] && BB="$_b" && break
+    done
+    if [ -n "$BB" ]; then
+      _body=$("$BB" wget -q -O - -T 10 --no-check-certificate --header="Key: $KEY" --header="Accept: application/json" "${url}" 2>"$_err")
+      _rc=$?
+    else
+      _body=$(wget -q -O - -T 10 --no-check-certificate --header="Key: $KEY" --header="Accept: application/json" "${url}" 2>"$_err")
+      _rc=$?
+    fi
+    if [ "$_rc" -eq 0 ] && [ -n "$_body" ]; then
+      rm -f "$_err" 2>/dev/null
+      printf '%s\\n' "$_body"
+    else
+      _emsg=$(tr '\\r\\n' ' ' < "$_err" 2>/dev/null)
+      rm -f "$_err" 2>/dev/null
+      echo "HTTP_ERR|\${_emsg:-Request failed (exit $_rc)}"
+    fi
+  `;
+  const res = await execRoot(cmd, 15000);
+  const showModal = (reqId === abuseReqSeq && activeAbuseIp === ip);
+
+  const body = document.getElementById("abuseModalBody");
+  const raw = (res.stdout || "").trim();
+  if (raw === "NO_KEY") {
+    hasAbuseKey = false;
+    if (showModal) openAbuseCheck(ip);
+    return;
+  }
+  if (raw.startsWith("HTTP_ERR|")) {
+    if (!showModal) return;
+    const errText = raw.slice(9).trim();
+    const friendly = errText.includes("401")
+      ? "Unauthorized (HTTP 401): check your AbuseIPDB API key in Settings."
+      : errText.includes("429")
+      ? "Rate limit exceeded (HTTP 429). Try again later."
+      : errText.includes("422")
+      ? "Invalid IP address rejected by AbuseIPDB (HTTP 422)."
+      : errText;
+    body.innerHTML = `
+      <div class="modal-msg err">${escHtml(friendly)}</div>
+      <div class="modal-actions">
+        <button type="button" onclick="closeAbuseModal()">Close</button>
+        <button type="button" class="primary" onclick="goToAbuseSettings()">Settings</button>
+      </div>
+    `;
+    return;
+  }
+
+  let jsonStr = raw;
+  const codeIdx = jsonStr.indexOf("\n__HTTP_CODE__:");
+  let httpCode = 200;
+  if (codeIdx >= 0) {
+    httpCode = parseInt(jsonStr.slice(codeIdx + 15).trim(), 10) || 200;
+    jsonStr = jsonStr.slice(0, codeIdx).trim();
+  }
+
+  try {
+    const d = JSON.parse(jsonStr);
+    if (d && d.data && typeof d.data.abuseConfidenceScore === "number") {
+      abuseCache[ip] = d.data;
+      abuseCacheChecked.add(ip);
+      saveAbuseCacheEntry(ip, d.data);
+      renderIps();
+      if (showModal) renderAbuseResultModal(ip, d.data);
+      return;
+    }
+    if (!showModal) return;
+    const apiErr = (d && d.errors && d.errors[0] && d.errors[0].detail) || `Unexpected response (HTTP ${httpCode})`;
+    body.innerHTML = `
+      <div class="modal-msg err">${escHtml(apiErr)}</div>
+      <div class="modal-actions"><button type="button" onclick="closeAbuseModal()">Close</button></div>
+    `;
+  } catch (e) {
+    if (!showModal) return;
+    body.innerHTML = `
+      <div class="modal-msg err">Could not parse API response (HTTP ${httpCode}).</div>
+      <div class="modal-actions"><button type="button" onclick="closeAbuseModal()">Close</button></div>
+    `;
+  }
+}
+
+function buildDefaultReportComment(ip) {
+  const item = allIps.find(x => x.ip === ip) || allPageItems.find(x => x.ip === ip);
+  if (!item) return "Unauthorized SSH connection attempts detected by Dropbear honeypot.";
+  const parts = [`SSH honeypot: ${item.conns} conn`];
+  if (item.fails > 0) parts.push(`${item.fails} failed/probe`);
+  if (item.ok > 0) parts.push(`${item.ok} login`);
+  let msg = parts.join(", ");
+  if (item.users && item.users.length) {
+    msg += `. Users: ${item.users.slice(0, 6).join(", ")}`;
+  }
+  return msg.slice(0, 220);
+}
+
+function renderAbuseResultModal(ip, d, noticeHtml = "") {
+  const score = Math.max(0, Math.min(100, Number(d.abuseConfidenceScore) || 0));
+  const tier = score >= 50 ? "high" : (score >= 15 ? "mid" : "low");
+  const totalReports = Number(d.totalReports) || 0;
+  const distinctUsers = Number(d.numDistinctUsers) || 0;
+  const lastRep = d.lastReportedAt ? String(d.lastReportedAt).slice(0, 10) : "Never";
+  const ispText = [d.isp, d.domain ? `(${d.domain})` : ""].filter(Boolean).join(" ") || "Unknown";
+  const usage = d.usageType || "Unknown";
+  const defComment = buildDefaultReportComment(ip);
+
+  const infoNote = totalReports === 0 && !noticeHtml
+    ? `<div class="modal-msg info">Not reported in the last 90 days! You can report it below as SSH brute-force.</div>`
+    : "";
+
+  document.getElementById("abuseModalBody").innerHTML = `
+    ${noticeHtml}${infoNote}
+    <div class="score-box">
+      <div class="score-top">
+        <span class="cfg-desc" style="margin:0;">Abuse Confidence Score</span>
+        <span class="score-num ${tier}">${score}%</span>
+      </div>
+      <div class="score-meter"><div class="score-fill ${tier}" style="width:${Math.max(score, 2)}%"></div></div>
+    </div>
+    <div class="abuse-grid">
+      <div class="abuse-cell"><div class="k">Reports (90d)</div><div class="v">${totalReports.toLocaleString()} (${distinctUsers} users)</div></div>
+      <div class="abuse-cell"><div class="k">Last Reported</div><div class="v">${escHtml(lastRep)}</div></div>
+      <div class="abuse-cell"><div class="k">Usage Type</div><div class="v">${escHtml(usage)}</div></div>
+      <div class="abuse-cell"><div class="k">Whitelisted</div><div class="v">${d.isWhitelisted ? "Yes" : "No"}</div></div>
+    </div>
+    <div class="abuse-cell" style="margin-bottom:12px;">
+      <div class="k">ISP / Domain</div>
+      <div class="v">${escHtml(ispText)}</div>
+    </div>
+    <div class="report-box">
+      <div class="cfg-section-lbl" style="margin-bottom:4px;">Report This IP</div>
+      <div class="cat-chips">
+        <label class="cat-chip"><input type="checkbox" name="abuseCat" value="18" checked>18 Brute-Force</label>
+        <label class="cat-chip"><input type="checkbox" name="abuseCat" value="22" checked>22 SSH</label>
+        <label class="cat-chip"><input type="checkbox" name="abuseCat" value="14">14 Port Scan</label>
+      </div>
+      <input type="text" class="comment-input" id="inpAbuseComment" maxlength="250" value="${escHtml(defComment)}" placeholder="Report comment…">
+      <div class="modal-actions">
+        <button type="button" data-ip="${escHtml(ip)}" onclick="recheckAbuseIp(this.dataset.ip)">Re-check</button>
+        <button type="button" class="danger-confirm" id="btnAbuseReport" data-ip="${escHtml(ip)}" onclick="submitAbuseReport(this.dataset.ip)">Report IP</button>
+      </div>
+    </div>
+  `;
+}
+
+function recheckAbuseIp(ip) {
+  delete abuseCache[ip];
+  openAbuseCheck(ip);
+}
+
+async function submitAbuseReport(ip) {
+  if (!/^[0-9a-fA-F.:]+$/.test(ip || "")) return;
+  const cats = Array.from(document.querySelectorAll('input[name="abuseCat"]:checked')).map(el => el.value).filter(v => /^\d+$/.test(v));
+  if (!cats.length) {
+    showToast("Select at least one category");
+    return;
+  }
+  const commentEl = document.getElementById("inpAbuseComment");
+  const comment = ((commentEl && commentEl.value) || "").trim() || "SSH brute-force detected by Dropbear honeypot.";
+  const reqId = ++abuseReqSeq;
+  const btn = document.getElementById("btnAbuseReport");
+  if (btn) { btn.disabled = true; btn.textContent = "Reporting…"; }
+  const reBtn = document.querySelector("#abuseModalBody button[onclick^='recheckAbuseIp']");
+  if (reBtn) reBtn.disabled = true;
+
+  const postData = `ip=${encodeFormVal(ip)}&categories=${cats.join(",")}&comment=${encodeFormVal(comment)}`;
+  const url = "https://api.abuseipdb.com/api/v2/report";
+  const cmd = `
+    export PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:$PATH
+    if [ ! -s "${ABUSE_KEY_FILE}" ]; then echo "NO_KEY"; exit 0; fi
+    KEY=$(tr -cd 'A-Za-z0-9_-' < "${ABUSE_KEY_FILE}" 2>/dev/null)
+    if [ -z "$KEY" ]; then echo "NO_KEY"; exit 0; fi
+    _err="/data/adb/vddropbear-abuse.err.$$"
+    if command -v curl >/dev/null 2>&1; then
+      _body=$(curl -sS -m 10 -X POST -H "Key: $KEY" -H "Accept: application/json" --data "${postData}" -w "\\n__HTTP_CODE__:%{http_code}" "${url}" 2>"$_err")
+      _rc=$?
+      rm -f "$_err" 2>/dev/null
+      if [ "$_rc" -eq 0 ]; then printf '%s\\n' "$_body"; exit 0; fi
+      echo "HTTP_ERR|curl exit $_rc"
+      exit 0
+    fi
+    BB=""
+    for _b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
+      [ -x "$_b" ] && BB="$_b" && break
+    done
+    if [ -n "$BB" ]; then
+      _body=$("$BB" wget -q -O - -T 10 --no-check-certificate --header="Key: $KEY" --header="Accept: application/json" --post-data="${postData}" "${url}" 2>"$_err")
+      _rc=$?
+    else
+      _body=$(wget -q -O - -T 10 --no-check-certificate --header="Key: $KEY" --header="Accept: application/json" --post-data="${postData}" "${url}" 2>"$_err")
+      _rc=$?
+    fi
+    if [ "$_rc" -eq 0 ] && [ -n "$_body" ]; then
+      rm -f "$_err" 2>/dev/null
+      printf '%s\\n' "$_body"
+    else
+      _emsg=$(tr '\\r\\n' ' ' < "$_err" 2>/dev/null)
+      rm -f "$_err" 2>/dev/null
+      echo "HTTP_ERR|\${_emsg:-Report failed (exit $_rc)}"
+    fi
+  `;
+  const res = await execRoot(cmd, 15000);
+  const showModal = (reqId === abuseReqSeq && activeAbuseIp === ip);
+
+  const raw = (res.stdout || "").trim();
+  if (raw === "NO_KEY") {
+    hasAbuseKey = false;
+    if (showModal) openAbuseCheck(ip);
+    return;
+  }
+  if (raw.startsWith("HTTP_ERR|")) {
+    if (!showModal) return;
+    const errText = raw.slice(9).trim();
+    const friendly = errText.includes("429")
+      ? "Already reported recently or daily limit reached (HTTP 429 — 15 min cooldown per IP)."
+      : errText.includes("401")
+      ? "Unauthorized (HTTP 401): check your AbuseIPDB API key in Settings."
+      : errText;
+    renderAbuseResultModal(ip, abuseCache[ip] || {}, `<div class="modal-msg err">${escHtml(friendly)}</div>`);
+    return;
+  }
+
+  let jsonStr = raw;
+  const codeIdx = jsonStr.indexOf("\n__HTTP_CODE__:");
+  if (codeIdx >= 0) jsonStr = jsonStr.slice(0, codeIdx).trim();
+
+  try {
+    const d = JSON.parse(jsonStr);
+    if (d && d.data && typeof d.data.abuseConfidenceScore === "number") {
+      const updated = Object.assign({}, abuseCache[ip] || {}, {
+        abuseConfidenceScore: d.data.abuseConfidenceScore,
+        totalReports: ((abuseCache[ip] && Number(abuseCache[ip].totalReports)) || 0) + 1,
+        lastReportedAt: new Date().toISOString()
+      });
+      abuseCache[ip] = updated;
+      abuseCacheChecked.add(ip);
+      saveAbuseCacheEntry(ip, updated);
+      renderIps();
+      showToast(`Reported ${ip} (${updated.abuseConfidenceScore}%)`);
+      if (showModal) {
+        renderAbuseResultModal(ip, updated, `<div class="modal-msg ok">Reported ${escHtml(ip)} to AbuseIPDB! New score: ${updated.abuseConfidenceScore}%.</div>`);
+      }
+      return;
+    }
+    if (!showModal) return;
+    const apiErr = (d && d.errors && d.errors[0] && d.errors[0].detail) || "Report rejected by AbuseIPDB.";
+    renderAbuseResultModal(ip, abuseCache[ip] || {}, `<div class="modal-msg err">${escHtml(apiErr)}</div>`);
+  } catch (e) {
+    if (!showModal) return;
+    renderAbuseResultModal(ip, abuseCache[ip] || {}, `<div class="modal-msg err">Could not parse report response.</div>`);
+  }
+}
+
+async function onToggleSetting() {
+  updateNestedSyncUI();
+  await saveSettings();
+}
+
+async function saveSettings() {
+  const prevTop150 = top150Only;
+  cacheEnabled = document.getElementById("togCache").checked;
+  persistFastLog = document.getElementById("togFastLog").checked;
+  bgSyncEnabled = persistFastLog && document.getElementById("togBgSync").checked;
+  top150Only = document.getElementById("togTop150").checked;
+  abuseAutoScan = document.getElementById("togAbuseAuto").checked;
+  const togIsp = document.getElementById("togIspWl");
+  ispWhitelistEnabled = togIsp ? togIsp.checked : false;
+  const iv = parseInt(document.getElementById("selSyncInterval").value, 10);
+  bgSyncInterval = [30, 60, 120, 300].includes(iv) ? iv : 60;
+
+  if (!persistFastLog) {
+    document.getElementById("togBgSync").checked = false;
+  }
+
+  const cEn = cacheEnabled ? 1 : 0;
+  const pFl = persistFastLog ? 1 : 0;
+  const bEn = bgSyncEnabled ? 1 : 0;
+  const t150 = top150Only ? 1 : 0;
+  const aAs = abuseAutoScan ? 1 : 0;
+  const iWl = ispWhitelistEnabled ? 1 : 0;
+
+  const cmd = `
+    export PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:$PATH
+    printf 'CACHE_ENABLED=%s\\nPERSIST_FAST_LOG=%s\\nBG_SYNC_ENABLED=%s\\nBG_SYNC_INTERVAL=%s\\nTOP150_ONLY=%s\\nABUSE_AUTOSCAN=%s\\nISP_WHITELIST_ENABLED=%s\\n' "${cEn}" "${pFl}" "${bEn}" "${bgSyncInterval}" "${t150}" "${aAs}" "${iWl}" > "${SETTINGS_FILE}"
+    chmod 600 "${SETTINGS_FILE}" 2>/dev/null
+    ${!cacheEnabled ? `rm -f "${STATS_CACHE}" "${SUMMARY_CACHE}" 2>/dev/null` : ""}
+    SYNC_PATH=""
+    if [ -f "${SYNC_SCRIPT}" ]; then SYNC_PATH="${SYNC_SCRIPT}"
+    elif [ -f "${SYNC_SCRIPT_UPD}" ]; then SYNC_PATH="${SYNC_SCRIPT_UPD}"
+    fi
+    if [ -n "$SYNC_PATH" ]; then
+      if [ "${pFl}" = "1" ] && [ "${bEn}" = "1" ]; then
+        sh "$SYNC_PATH" --daemon >/dev/null 2>&1
+      else
+        sh "$SYNC_PATH" --stop-daemon >/dev/null 2>&1
+      fi
+      if [ "${pFl}" = "1" ]; then
+        sh "$SYNC_PATH" --once --quiet </dev/null >/dev/null 2>&1 &
+      fi
+    fi
+    echo "SAVED"
+  `;
+  const res = await execRoot(cmd, 12000);
+  if (res.errno !== 0 || !res.stdout.includes("SAVED")) {
+    showToast("Save failed: " + (res.stderr || res.errno));
+    await loadSettingsStatus();
+    return;
+  }
+  if (!cacheEnabled) {
+    cacheExists = false;
+    summaryExists = false;
+    cachedLogSize = 0;
+    lastStatsMeta = "";
+  }
+  showToast("Settings saved");
+  if (prevTop150 !== top150Only) {
+    allPage = 1;
+    if (!top150Only) fetchAllIpsPage(1);
+    else renderIps();
+  }
+  setTimeout(loadSettingsStatus, 450);
+}
+
+async function runManualSync() {
+  showToast("Syncing caches…");
+  if (persistFastLog) {
+    const syncCmd = `
+      export PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:$PATH
+      SYNC_PATH=""
+      if [ -f "${SYNC_SCRIPT}" ]; then SYNC_PATH="${SYNC_SCRIPT}"
+      elif [ -f "${SYNC_SCRIPT_UPD}" ]; then SYNC_PATH="${SYNC_SCRIPT_UPD}"
+      fi
+      if [ -n "$SYNC_PATH" ]; then
+        sh "$SYNC_PATH" --once --force --no-agg --quiet >/dev/null 2>&1
+      fi
+      echo "OK"
+    `;
+    await execRoot(syncCmd, 60000);
+  }
+  lastStatsMeta = "";
+  await loadStats(true);
+  await loadSettingsStatus();
+  showToast("Cache sync complete");
+}
+
+async function purgeCaches() {
+  const cmd = `rm -f "${STATS_CACHE}" "${SUMMARY_CACHE}" "${FAST_LOG}" "${FAST_CURSOR}" "${PROG_FILE}" "${BG_ERR_FILE}" "/data/adb/vddropbear-sync.progress" 2>/dev/null && echo OK`;
+  const res = await execRoot(cmd, 10000);
+  if (res.errno !== 0 || !res.stdout.includes("OK")) {
+    showToast("Purge failed: " + (res.stderr || res.errno));
+    return;
+  }
+  cacheExists = false;
+  summaryExists = false;
+  cachedLogSize = 0;
+  lastStatsMeta = "";
+  await loadSettingsStatus();
+  showToast("Caches purged (raw & /sdcard logs kept)");
+}
+
+function onSearchInput(val) {
+  ipSearchQuery = (val || "").trim().toLowerCase();
+  ipPageLimit = PAGE_SIZE;
+  if (!top150Only) {
+    allPage = 1;
+    clearTimeout(_allSearchTimer);
+    _allSearchTimer = setTimeout(() => fetchAllIpsPage(1), 180);
+    return;
+  }
+  renderIps();
+}
+
+function setIpFilter(f) {
+  ipFilter = f;
+  ipPageLimit = PAGE_SIZE;
+  document.querySelectorAll("#ipFilterPills .pill").forEach(el => {
+    el.classList.toggle("active", el.dataset.f === f);
+  });
+  if (!top150Only) {
+    allPage = 1;
+    fetchAllIpsPage(1);
+    return;
+  }
+  renderIps();
+}
+
+function setIpSort(s) {
+  ipSort = s;
+  if (!top150Only) {
+    allPage = 1;
+    fetchAllIpsPage(1);
+    return;
+  }
+  renderIps();
+}
+
+function goToAllPage(p) {
+  const totalPages = Math.max(1, Math.ceil(allTotalMatched / ALL_PAGE_SIZE));
+  const target = Math.max(1, Math.min(totalPages, p));
+  if (target === allPage && !allPageLoading) return;
+  allPage = target;
+  fetchAllIpsPage(target);
+  const wrap = document.getElementById("viewIpsWrap");
+  if (wrap) wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+async function fetchAllIpsPage(page) {
+  const seq = ++allPageSeq;
+  allPageLoading = true;
+  if (!allPageItems.length) {
+    document.getElementById("viewIps").innerHTML = `<div class="skeleton"></div><div class="skeleton"></div>`;
+  }
+  const safePage = Math.max(1, parseInt(page, 10) || 1);
+  const startIdx = (safePage - 1) * ALL_PAGE_SIZE + 1;
+  const endIdx = safePage * ALL_PAGE_SIZE;
+  const safeFilter = (ipFilter === "ok" || ipFilter === "fail" || ipFilter === "users") ? ipFilter : "all";
+  const safeSort = (ipSort === "recent") ? "recent" : "score";
+  const safeQ = (ipSearchQuery || "").replace(/[^a-z0-9 .,:_@/-]/gi, "").trim().toLowerCase();
+
+  const sortFlags = safeSort === "recent" ? "-t'|' -k1,1r -k2,2nr" : "-t'|' -k1,1nr -k2,2nr";
+  const cmd = `
+    export PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:$PATH
+    if [ ! -s "${STATS_CACHE}" ]; then echo "TOTAL|0"; exit 0; fi
+    BB=""
+    for _b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
+      [ -x "$_b" ] && BB="$_b" && break
+    done
+    _awk() { if [ -n "$BB" ]; then "$BB" awk "$@"; elif command -v awk >/dev/null 2>&1; then awk "$@"; else toybox awk "$@"; fi; }
+    _sort() { if [ -n "$BB" ]; then "$BB" sort "$@"; else sort "$@"; fi; }
+    _grep() { if [ -n "$BB" ]; then "$BB" grep "$@"; else grep "$@"; fi; }
+    _pt="/data/adb/vddropbear-page.$$"
+    _pat="/data/adb/vddropbear-pagepat.$$"
+    _geo_in="${GEO_CACHE_FILE}"
+    _has_geo=0
+    [ -s "$_geo_in" ] && _has_geo=1
+    _run_filter() {
+      if [ "$_has_geo" -eq 1 ]; then
+        _awk -F'|' -v flt="${safeFilter}" -v q="${safeQ}" -v srt="${safeSort}" '
+          NR == FNR {
+            b = index(\$0, "|")
+            if (b > 1) g[substr(\$0, 1, b - 1)] = tolower(substr(\$0, b + 1))
+            next
+          }
+          \$1 == "IP" {
+            ip = \$2; cv = \$3 + 0; fv = \$4 + 0; ov = \$5 + 0; ls = \$6; us = \$7; uc = \$8 + 0
+            sc = cv + fv + ov
+            if (flt == "ok" && ov <= 0) next
+            if (flt == "fail" && !(fv > 0 && ov == 0)) next
+            if (flt == "users" && !(uc > 0 || us != "")) next
+            if (q != "") {
+              if (index(tolower(ip), q) == 0 && index(tolower(us), q) == 0 && index(g[ip], q) == 0) next
+            }
+            sk = (srt == "recent") ? ls : (ov > 0 ? 1 : 0)
+            printf "%s|%d|%s|%d|%d|%d|%s|%s|%d\\n", sk, sc, ip, cv, fv, ov, ls, us, uc
+          }
+        ' "$_geo_in" "${STATS_CACHE}"
+      else
+        _awk -F'|' -v flt="${safeFilter}" -v q="${safeQ}" -v srt="${safeSort}" '
+          \$1 == "IP" {
+            ip = \$2; cv = \$3 + 0; fv = \$4 + 0; ov = \$5 + 0; ls = \$6; us = \$7; uc = \$8 + 0
+            sc = cv + fv + ov
+            if (flt == "ok" && ov <= 0) next
+            if (flt == "fail" && !(fv > 0 && ov == 0)) next
+            if (flt == "users" && !(uc > 0 || us != "")) next
+            if (q != "") {
+              if (index(tolower(ip), q) == 0 && index(tolower(us), q) == 0) next
+            }
+            sk = (srt == "recent") ? ls : (ov > 0 ? 1 : 0)
+            printf "%s|%d|%s|%d|%d|%d|%s|%s|%d\\n", sk, sc, ip, cv, fv, ov, ls, us, uc
+          }
+        ' "${STATS_CACHE}"
+      fi
+    }
+    _run_filter | _sort ${sortFlags} | _awk -F'|' -v s="${startIdx}" -v e="${endIdx}" -v out="\$_pt" -v pat="\$_pat" '
+      {
+        n++
+        if (n >= s && n <= e) {
+          printf "IP|%s|%s|%s|%s|%s|%s|%s|%s\\n", \$2, \$3, \$4, \$5, \$6, \$7, \$8, \$9 > out
+          printf "%s|\\n", \$3 > pat
+        }
+      }
+      END {
+        printf "TOTAL|%d\\n", n + 0
+        close(out)
+        close(pat)
+      }
+    '
+    if [ -s "\$_pt" ]; then
+      cat "\$_pt"
+      if [ -s "${GEO_CACHE_FILE}" ] && [ -s "\$_pat" ]; then
+        _grep -F -f "\$_pat" "${GEO_CACHE_FILE}" 2>/dev/null | _awk '
+          {
+            b = index(\$0, "|")
+            if (b > 1) printf "GEO|%s|%s\\n", substr(\$0, 1, b - 1), substr(\$0, b + 1)
+          }
+        '
+      fi
+    fi
+    rm -f "\$_pt" "\$_pat" 2>/dev/null
+  `;
+  const res = await execRoot(cmd, 20000);
+  if (seq !== allPageSeq) return;
+  allPageLoading = false;
+
+  if (res.errno !== 0 && !res.stdout) {
+    document.getElementById("viewIps").innerHTML = `<div class="card empty" style="color:var(--red);">Failed to load page: ${escHtml(res.stderr || ("Exit " + res.errno))}</div>`;
+    return;
+  }
+
+  let total = 0;
+  const items = [];
+  let geoAdded = false;
+  for (const raw of res.stdout.split("\n")) {
+    const line = raw.replace(/\r$/, "");
+    if (!line) continue;
+    if (line.startsWith("TOTAL|")) {
+      total = parseInt(line.slice(6), 10) || 0;
+    } else if (line.startsWith("IP|")) {
+      const p = line.split("|");
+      const users = (p[7] || "").split(",").filter(Boolean);
+      const uc = parseInt(p[8], 10) || users.length;
+      items.push({
+        score: parseInt(p[1], 10) || 0,
+        ip: p[2] || "",
+        conns: parseInt(p[3], 10) || 0,
+        fails: parseInt(p[4], 10) || 0,
+        ok: parseInt(p[5], 10) || 0,
+        lastSeen: p[6] || "",
+        users: users,
+        userCount: Math.max(users.length, uc)
+      });
+    } else if (line.startsWith("GEO|")) {
+      const p1 = line.indexOf("|", 4);
+      if (p1 > 4 && seedServerGeoLine(line.slice(4, p1), line.slice(p1 + 1))) geoAdded = true;
+    }
+  }
+  if (geoAdded) saveGeoCache();
+  allTotalMatched = total;
+  const maxPages = Math.max(1, Math.ceil(total / ALL_PAGE_SIZE));
+  if (total > 0 && safePage > maxPages) {
+    allPage = maxPages;
+    fetchAllIpsPage(maxPages);
+    return;
+  }
+  allPageItems = items;
+  renderIps();
+}
+
+function setFeedFilter(f) {
+  feedFilter = f;
+  document.querySelectorAll("#feedFilterPills .pill").forEach(el => {
+    el.classList.toggle("active", el.dataset.f === f);
+  });
+  renderFeed();
+}
+
+function loadMoreIps() {
+  ipPageLimit += PAGE_SIZE;
+  renderIps();
+}
+
+function getFilteredIps() {
+  let list = allIps.slice();
+  if (ipFilter === "ok") {
+    list = list.filter(x => x.ok > 0);
+  } else if (ipFilter === "fail") {
+    list = list.filter(x => x.fails > 0 && x.ok === 0);
+  } else if (ipFilter === "users") {
+    list = list.filter(x => x.userCount > 0 || (x.users && x.users.length > 0));
+  }
+
+  if (ipSearchQuery) {
+    const q = ipSearchQuery;
+    list = list.filter(x => {
+      if (x.ip.toLowerCase().includes(q)) return true;
+      if (x.users.some(u => u.toLowerCase().includes(q))) return true;
+      const g = geoCache[x.ip];
+      if (g) {
+        const gText = `${g.country || ""} ${g.city || ""} ${g.isp || ""} ${g.as || ""}`.toLowerCase();
+        if (gText.includes(q)) return true;
+      }
+      return false;
+    });
+  }
+
+  if (ipSort === "recent") {
+    list.sort((a, b) => (b.lastSeen || "").localeCompare(a.lastSeen || "") || (b.score - a.score));
+  } else {
+    list.sort((a, b) => ((b.ok > 0) - (a.ok > 0)) || (b.score - a.score));
+  }
+  return list;
+}
+
+function renderIps() {
+  const container = document.getElementById("viewIps");
+  const usePaged = (!top150Only && cacheEnabled);
+  if (usePaged) {
+    if (allPageLoading && !allPageItems.length) {
+      container.innerHTML = `<div class="skeleton"></div><div class="skeleton"></div>`;
+      return;
+    }
+    if (!allPageItems.length) {
+      container.innerHTML = `<div class="card empty">${totalUniqueIps > 0 ? "No IPs match the current search/filter." : "No SSH connection events logged yet."}</div>`;
+      return;
+    }
+  } else {
+    if (!allIps.length) {
+      container.innerHTML = `<div class="card empty">No SSH connection events logged yet.</div>`;
+      return;
+    }
+  }
+
+  const filtered = usePaged ? allPageItems : getFilteredIps();
+  if (!filtered.length) {
+    container.innerHTML = `<div class="card empty">No IPs match the current search/filter.</div>`;
+    return;
+  }
+
+  const maxScore = Math.max(1, ...filtered.map(x => x.score), ...allIps.map(x => x.score));
+  const slice = usePaged ? filtered : filtered.slice(0, ipPageLimit);
+
+  const cardsHtml = slice.map(item => {
+    let cardCls = "card ip-card";
+    let badgeCls = "badge";
+    let badgeText = `${item.conns} conn`;
+    if (isPrivateIp(item.ip)) {
+      badgeCls += " lan";
+      badgeText = item.ok > 0 ? `LAN • ${item.ok} login` : "LAN";
+    } else if (item.ok > 0) {
+      cardCls += " has-ok";
+      badgeCls += " ok";
+      badgeText = `${item.ok} login / ${item.conns} conn`;
+    } else if (item.fails > 0) {
+      cardCls += " only-fail";
+      badgeCls += " fail";
+      badgeText = `${item.fails} probe / ${item.conns} conn`;
+    }
+
+    const pct = Math.max(6, Math.min(100, Math.round((item.score / maxScore) * 100)));
+
+    let chipsHtml = "";
+    if (item.users.length > 0) {
+      chipsHtml = item.users.map(u => `<span class="chip" title="${escHtml(u)}">${escHtml(u)}</span>`).join("");
+      const extra = item.userCount - item.users.length;
+      if (extra > 0) chipsHtml += `<span class="chip more">+${extra} more</span>`;
+    } else {
+      chipsHtml = `<span class="chip none">no username (banner scan)</span>`;
+    }
+
+    let abuseBtnHtml = "";
+    let actionsHtml = "";
+    let extraBadgeHtml = "";
+    if (!isPrivateIp(item.ip)) {
+      const ac = abuseCache[item.ip];
+      let aCls = "act-btn";
+      let aTxt = "AbuseDB";
+      if (ac && typeof ac.abuseConfidenceScore === "number") {
+        const sc = Math.max(0, Math.min(100, Number(ac.abuseConfidenceScore) || 0));
+        aCls = "abuse-btn " + (sc >= 50 ? "score-high" : (sc >= 15 ? "score-mid" : "score-low"));
+        aTxt = `Abuse ${sc}%`;
+      }
+      const isBlk = blockedIpsSet.has(item.ip);
+      const isWl = ipWhitelistSet.has(item.ip);
+      if (isBlk) {
+        cardCls += " is-blocked";
+        extraBadgeHtml += `<span class="badge blk">BLOCKED</span>`;
+      } else if (isWl) {
+        extraBadgeHtml += `<span class="badge wl">WL</span>`;
+      }
+      abuseBtnHtml = `<button type="button" class="${aCls}" data-ip="${escHtml(item.ip)}" onclick="openAbuseCheck(this.dataset.ip)" title="Check or report on AbuseIPDB">${aTxt}</button>`;
+      const blkBtn = `<button type="button" class="act-btn${isBlk ? " block-on" : ""}" data-ip="${escHtml(item.ip)}" onclick="toggleBlockIp(this.dataset.ip)" title="Toggle persistent firewall block">${isBlk ? "Unblock" : "Block"}</button>`;
+      const wlBtn = `<button type="button" class="act-btn${isWl ? " wl-on" : ""}" data-ip="${escHtml(item.ip)}" onclick="toggleWhitelistIp(this.dataset.ip)" title="Toggle exact IP kill-switch whitelist">${isWl ? "Whitelisted" : "Whitelist"}</button>`;
+      actionsHtml = `<div class="ip-actions">${abuseBtnHtml}${blkBtn}${wlBtn}</div>`;
+    }
+
+    return `
+      <div class="${cardCls}">
+        <div class="ip-header">
+          <button class="ip-addr" type="button" data-ip="${escHtml(item.ip)}" onclick="copyIp(this.dataset.ip)" title="Tap to copy IP">
+            <span>${escHtml(item.ip)}</span>
+            <svg class="copy-hint" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+          </button>
+          <div class="ip-header-right">
+            ${extraBadgeHtml}
+            <span class="${badgeCls}">${escHtml(badgeText)}</span>
+          </div>
+        </div>
+        <div class="activity-bar"><div class="activity-fill" style="width:${pct}%"></div></div>
+        <div class="geo-row" data-geo-ip="${escHtml(item.ip)}">${renderGeoHtml(item.ip)}</div>
+        <div class="meta-row">
+          <div class="chips">${chipsHtml}</div>
+          <span class="last-seen">${escHtml(item.lastSeen || "")}</span>
+        </div>
+        ${actionsHtml}
+      </div>
+    `;
+  }).join("");
+
+  let moreHtml = "";
+  if (usePaged) {
+    const totalPages = Math.max(1, Math.ceil(allTotalMatched / ALL_PAGE_SIZE));
+    moreHtml = `
+      <div class="pager-bar">
+        <button type="button" ${allPage <= 1 ? "disabled" : ""} onclick="goToAllPage(${allPage - 1})">← Prev</button>
+        <div class="pager-info">Page ${allPage} / ${totalPages} • ${formatNum(allTotalMatched)} IPs</div>
+        <button type="button" ${allPage >= totalPages ? "disabled" : ""} onclick="goToAllPage(${allPage + 1})">Next →</button>
+      </div>
+    `;
+  } else {
+    const remaining = filtered.length - slice.length;
+    moreHtml = remaining > 0
+      ? `<div class="load-more-wrap"><button class="load-more-btn" onclick="loadMoreIps()">Load ${Math.min(PAGE_SIZE, remaining)} more (${remaining} left)</button></div>`
+      : (!cacheEnabled && !top150Only
+          ? `<div class="note-banner">Showing Top-150 fallback (enable Stats &amp; Summary Caching for paged all-IP browsing)</div>`
+          : (totalUniqueIps > allIps.length && ipFilter === "all" && !ipSearchQuery
+              ? `<div class="note-banner">Showing top ${allIps.length} of ${formatNum(totalUniqueIps)} unique IPs (all logins always included)</div>`
+              : ""));
+  }
+
+  container.innerHTML = cardsHtml + moreHtml;
+
+  // Throttled GeoIP lookups + shared AbuseIPDB cache hydration for visible IP cards
+  const visIps = slice.map(x => x.ip);
+  enqueueGeoLookups(visIps);
+  hydrateAbuseCacheForIps(visIps);
+}
+
+function renderFeed() {
+  const container = document.getElementById("viewFeed");
+  if (!feedLines.length) {
+    container.innerHTML = `<div class="empty">Waiting for incoming connections…</div>`;
+    return;
+  }
+
+  let lines = feedLines.slice().reverse();
+  const isFailRe = /Exit before auth|Login attempt for nonexistent user|Bad password|Bad PAM password|Exit \(|Failed/;
+  const isOkRe = /(Password|Pubkey) auth succeeded for /;
+  if (feedFilter === "ok") {
+    lines = lines.filter(l => !isFailRe.test(l) && isOkRe.test(l));
+  } else if (feedFilter === "fail") {
+    lines = lines.filter(l => isFailRe.test(l));
+  } else if (feedFilter === "conn") {
+    lines = lines.filter(l => /Child connection from/.test(l));
+  }
+
+  if (!lines.length) {
+    container.innerHTML = `<div class="empty">No recent events match this filter.</div>`;
+    return;
+  }
+
+  container.innerHTML = lines.map(l => {
+    let cls = "event-line";
+    if (isFailRe.test(l)) cls += " ev-fail";
+    else if (isOkRe.test(l)) cls += " ev-ok";
+    else if (/Child connection from/.test(l)) cls += " ev-conn";
+    return `<div class="${cls}">${escHtml(l)}</div>`;
+  }).join("");
+}
+
+function renderOffending() {
+  const container = document.getElementById("viewOff");
+  document.getElementById("cntOffTab").textContent = formatNum(offLines.length);
+  if (!offLines.length) {
+    container.innerHTML = `<div class="card empty">No SSH logins recorded in /sdcard/vddropbear-offending-ips.log yet.</div>`;
+    return;
+  }
+  const rev = offLines.slice().reverse();
+  container.innerHTML = `<div class="card feed-card">` + rev.map(l => {
+    const cls = l.includes("UNAUTHORIZED_KILLSWITCH") ? "event-line ev-fail" : "event-line ev-ok";
+    return `<div class="${cls}">${escHtml(l)}</div>`;
+  }).join("") + `</div>`;
+}
+
+function buildFastPollCmd(force) {
+  const prevFeed = force ? "" : lastFeedMeta.replace(/[^0-9|]/g, "");
+  const prevOff = force ? "" : lastOffMeta.replace(/[^0-9|]/g, "");
+  return `
+    export PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:$PATH
+    BB=""
+    for _b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
+      [ -x "$_b" ] && BB="$_b" && break
+    done
+    _stat() { if [ -n "$BB" ]; then "$BB" stat -c '%s|%Y' "$1" 2>/dev/null; else toybox stat -c '%s|%Y' "$1" 2>/dev/null; fi; }
+    _tail() { if [ -n "$BB" ]; then "$BB" tail "$@"; else toybox tail "$@"; fi; }
+    _head() { if [ -n "$BB" ]; then "$BB" head "$@"; else toybox head "$@"; fi; }
+    echo "PID=$(pidof vddropbear >/dev/null 2>&1 && echo RUNNING || echo STOPPED)"
+    _wpid=$(tr -cd '0-9' < "/dev/.vddropbear-logger.pid" 2>/dev/null)
+    _wrun=STOPPED
+    if [ -n "$_wpid" ] && [ -d "/proc/$_wpid" ]; then
+      _wcmd=$(tr '\\000' ' ' < "/proc/$_wpid/cmdline" 2>/dev/null)
+      case "$_wcmd" in *service.sh*) _wrun=RUNNING ;; esac
+    fi
+    echo "WATCHER=$_wrun"
+    echo "ARM=$([ -f "${ARM_FLAG}" ] && echo ARMED || echo DISARMED)"
+    echo "BASE=$(tr -cd '0-9' < "${BASELINE_FILE}" 2>/dev/null)"
+    echo "DELAY=$(tr -cd '0-9' < "${DELAY_FILE}" 2>/dev/null)"
+    echo "PEND=$([ -f "${PENDING_FILE}" ] && _head -n 1 "${PENDING_FILE}" 2>/dev/null || echo NONE)"
+    echo "CACHE_OK=$([ -s "${STATS_CACHE}" ] && echo 1 || echo 0)"
+    echo "SUM_OK=$([ -s "${SUMMARY_CACHE}" ] && echo 1 || echo 0)"
+    echo "LOCKED=$([ -d "${LOCK_DIR}" ] && echo 1 || echo 0)"
+    CFG_C=1; CFG_T150=1
+    if [ -s "${SETTINGS_FILE}" ]; then
+      while IFS= read -r _sl || [ -n "$_sl" ]; do
+        case "$_sl" in
+          CACHE_ENABLED=0) CFG_C=0 ;;
+          CACHE_ENABLED=1) CFG_C=1 ;;
+          TOP150_ONLY=0) CFG_T150=0 ;;
+          TOP150_ONLY=1) CFG_T150=1 ;;
+        esac
+      done < "${SETTINGS_FILE}"
+    fi
+    echo "CFG_CACHE=$CFG_C"
+    echo "CFG_TOP150=$CFG_T150"
+    echo "ABUSE_KEY=$([ -s "${ABUSE_KEY_FILE}" ] && echo 1 || echo 0)"
+    CSIZE=0
+    if [ -s "${STATS_CACHE}" ]; then
+      _ml=$(_head -n 1 "${STATS_CACHE}" 2>/dev/null)
+      case "$_ml" in
+        META\\|*)
+          _mr="\${_ml#META|}"
+          _cs="\${_mr%%|*}"
+          case "$_cs" in ''|*[!0-9]*) CSIZE=0 ;; *) CSIZE="$_cs" ;; esac
+          ;;
+      esac
+    fi
+    echo "CSIZE=$CSIZE"
+    AMETA=$([ -s "${AUTH_LOG}" ] && _stat "${AUTH_LOG}" || echo "0|0")
+    [ -z "$AMETA" ] && AMETA="0|0"
+    echo "AMETA=$AMETA"
+    OFF_SRC=""
+    if [ -s "${ADB_OFF_LOG}" ]; then OFF_SRC="${ADB_OFF_LOG}"
+    elif [ -s "${SDCARD_OFF_LOG}" ]; then OFF_SRC="${SDCARD_OFF_LOG}"
+    fi
+    OMETA=$([ -n "$OFF_SRC" ] && _stat "$OFF_SRC" || echo "0|0")
+    [ -z "$OMETA" ] && OMETA="0|0"
+    echo "OMETA=$OMETA"
+    if [ "$OMETA" != "${prevOff}" ]; then
+      echo "__OFF_START__"
+      [ -n "$OFF_SRC" ] && _tail -n 200 "$OFF_SRC" 2>/dev/null | tr -d '\\r' | grep -vE '^__(OFF|FEED)_(START|END)__$'
+      echo "__OFF_END__"
+    fi
+    if [ "$AMETA" != "${prevFeed}" ]; then
+      echo "__FEED_START__"
+      [ "$AMETA" != "0|0" ] && _tail -n 150 "${AUTH_LOG}" 2>/dev/null | tr -d '\\r' | grep -vE '^__(OFF|FEED)_(START|END)__$'
+      echo "__FEED_END__"
+    fi
+  `;
+}
+
+function buildStartBgCmd() {
+  return `
+    export PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:$PATH
+    AGG_PATH=""
+    if [ -f "${AGG_SCRIPT}" ]; then AGG_PATH="${AGG_SCRIPT}"
+    elif [ -f "${AGG_SCRIPT_UPD}" ]; then AGG_PATH="${AGG_SCRIPT_UPD}"
+    fi
+    if [ -z "$AGG_PATH" ]; then
+      echo "ERR|aggregate.sh missing (reboot after flashing)"
+      exit 0
+    fi
+    rm -f "${BG_ERR_FILE}" 2>/dev/null
+    sh "$AGG_PATH" --quiet </dev/null >/dev/null 2>"${BG_ERR_FILE}" &
+    echo "STARTED"
+  `;
+}
+
+function buildProgressPollCmd() {
+  return `
+    export PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:$PATH
+    BB=""
+    for _b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
+      [ -x "$_b" ] && BB="$_b" && break
+    done
+    _head() { if [ -n "$BB" ]; then "$BB" head "$@"; else toybox head "$@"; fi; }
+    echo "LOCKED=$([ -d "${LOCK_DIR}" ] && echo 1 || echo 0)"
+    echo "SUM_OK=$([ -s "${SUMMARY_CACHE}" ] && echo 1 || echo 0)"
+    echo "PROG=$([ -s "${PROG_FILE}" ] && _head -n 1 "${PROG_FILE}" 2>/dev/null || echo NONE)"
+    SUM_SIZE=0
+    if [ -s "${SUMMARY_CACHE}" ]; then
+      _sl=$(_head -n 1 "${SUMMARY_CACHE}" 2>/dev/null)
+      case "$_sl" in
+        STATS\\|*)
+          _ss=$(printf '%s' "$_sl" | cut -d'|' -f6 | tr -cd '0-9')
+          [ -n "$_ss" ] && SUM_SIZE="$_ss"
+          ;;
+      esac
+    fi
+    echo "SUM_SIZE=$SUM_SIZE"
+    if [ -s "${BG_ERR_FILE}" ]; then
+      echo "BGERR=$(tr '\\r\\n' ' ' < "${BG_ERR_FILE}" 2>/dev/null)"
+    else
+      echo "BGERR="
+    fi
+  `;
+}
+
+function buildStatsCmd() {
+  return `
+    export PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/product/bin:/apex/com.android.runtime/bin:/apex/com.android.art/bin:/system_ext/bin:/system/bin:/system/xbin:/odm/bin:/vendor/bin:$PATH
+    AGG_PATH=""
+    if [ -f "${AGG_SCRIPT}" ]; then AGG_PATH="${AGG_SCRIPT}"
+    elif [ -f "${AGG_SCRIPT_UPD}" ]; then AGG_PATH="${AGG_SCRIPT_UPD}"
+    fi
+    if [ -z "$AGG_PATH" ]; then
+      echo "ERR|aggregate.sh missing (reboot after flashing)"
+      exit 0
+    fi
+    _agg_err="/data/adb/vddropbear-agg.err.$$"
+    if ! sh "$AGG_PATH" --limit 150 2>"$_agg_err"; then
+      _emsg=$(tr '\\r\\n' ' ' < "$_agg_err" 2>/dev/null)
+      [ -n "$_emsg" ] && echo "ERR|$_emsg" || echo "ERR|aggregate.sh exited with error"
+    fi
+    rm -f "$_agg_err" 2>/dev/null
+  `;
+}
+
+function sleepMs(ms) {
+  return new Promise(r => setTimeout(r, ms));
+}
+
+async function runBgBuildWithProgress() {
+  let sawLocked = isBuildingBg;
+  if (!isBuildingBg) {
+    const startRes = await execRoot(buildStartBgCmd(), 10000);
+    const errLine = (startRes.stdout || "").split("\n").find(l => l.trim().startsWith("ERR|"));
+    if (errLine) return { err: errLine.trim().slice(4) };
+    isBuildingBg = true;
+  }
+
+  const startTs = Date.now();
+  const deadline = startTs + 90000;
+  let lastPct = null;
+  while (Date.now() < deadline) {
+    await sleepMs(350);
+    const pRes = await execRoot(buildProgressPollCmd(), 10000);
+    if (pRes.errno !== 0 && !pRes.stdout) continue;
+
+    const pkv = {};
+    for (const rawLine of pRes.stdout.split("\n")) {
+      const line = rawLine.replace(/\r$/, "");
+      const eq = line.indexOf("=");
+      if (eq > 0) pkv[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+    }
+
+    const locked = (pkv.LOCKED === "1");
+    if (locked) sawLocked = true;
+    const sumOk = (pkv.SUM_OK === "1");
+    const sumSize = parseInt(pkv.SUM_SIZE, 10) || 0;
+    if (sumSize > 0) cachedLogSize = sumSize;
+
+    const prog = pkv.PROG || "NONE";
+    if (prog !== "NONE" && prog.includes("|")) {
+      const pp = prog.split("|");
+      const pct = parseInt(pp[0], 10);
+      const bDone = parseInt(pp[1], 10) || 0;
+      const bTot = parseInt(pp[2], 10) || lastLogSizeBytes;
+      const lDone = parseInt(pp[3], 10) || 0;
+      const stage = (pp[4] || "").trim() || "Indexing Dropbear log…";
+      if (!isNaN(pct)) {
+        lastPct = pct;
+        const detail = lDone > 0
+          ? `${formatBytes(bDone)} / ${formatBytes(bTot)} • ${formatNum(lDone)} lines`
+          : (bDone > 0 && bDone < bTot ? `${formatBytes(bDone)} / ${formatBytes(bTot)}` : stage);
+        if (!initialLoadDone) {
+          setLoadingUI(stage, detail, pct);
+        } else if (!allIps.length) {
+          document.getElementById("viewIps").innerHTML = `<div class="card empty">${escHtml(stage)} ${escHtml(detail)} (${pct}%)</div>`;
+        }
+      }
+    } else if (!initialLoadDone && lastPct === null) {
+      setLoadingUI("Indexing Dropbear log…", `Scanning ${formatBytes(lastLogSizeBytes)}…`, null);
+    }
+
+    if (!locked && (sawLocked || (sumOk && sumSize >= lastLogSizeBytes) || (Date.now() - startTs) > 2000)) {
+      isBuildingBg = false;
+      summaryExists = sumOk;
+      if (pkv.BGERR && (sumSize < lastLogSizeBytes || !sumOk)) {
+        return { err: pkv.BGERR };
+      }
+      return { ok: true };
+    }
+    if (!locked && sumOk && sumSize >= lastLogSizeBytes && lastLogSizeBytes > 0) {
+      isBuildingBg = false;
+      summaryExists = true;
+      return { ok: true };
+    }
+  }
+  return { err: "Indexing timed out after 90s" };
+}
+
+async function loadFast(force = false) {
+  if (isFastPolling) return;
+  isFastPolling = true;
+  try {
+    const res = await execRoot(buildFastPollCmd(force), 15000);
+    if (res.errno !== 0 && !res.stdout) {
+      document.getElementById("lastSyncLbl").textContent = "Bridge err";
+      showErrBanner("Shell error: " + (res.stderr || res.errno));
+      hideLoadingOverlay();
+      return;
+    }
+    showErrBanner("");
+
+    const lines = res.stdout.split("\n");
+    let section = "kv";
+    const kv = {};
+    const feedBuf = [];
+    const offBuf = [];
+    let sawOff = false;
+    let sawFeed = false;
+
+    for (const rawLine of lines) {
+      const line = rawLine.replace(/\r$/, "");
+      if (line === "__OFF_START__") { section = "off"; sawOff = true; continue; }
+      if (line === "__OFF_END__") { section = "kv"; continue; }
+      if (line === "__FEED_START__") { section = "feed"; sawFeed = true; continue; }
+      if (line === "__FEED_END__") { section = "kv"; continue; }
+
+      if (section === "kv") {
+        const eq = line.indexOf("=");
+        if (eq > 0) kv[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+      } else if (section === "off") {
+        if (line) offBuf.push(line);
+      } else if (section === "feed") {
+        if (line) feedBuf.push(line);
+      }
+    }
+
+    // Daemon dot (monitors both vddropbear and logger watcher)
+    const dot = document.getElementById("statusDot");
+    const dbUp = (kv.PID === "RUNNING");
+    const wUp = (kv.WATCHER !== "STOPPED");
+    dot.className = "dot " + ((dbUp && wUp) ? "online" : "offline");
+    dot.title = `Dropbear: ${dbUp ? "RUNNING" : "STOPPED"} | Watcher: ${wUp ? "RUNNING" : "STOPPED"}`;
+
+    // Kill-switch state
+    if (kv.ARM) ksArmed = (kv.ARM === "ARMED");
+    if (kv.BASE !== undefined && kv.BASE !== "") ksBaseline = parseInt(kv.BASE, 10) || 0;
+    if (kv.DELAY !== undefined && kv.DELAY !== "") ksDelay = parseInt(kv.DELAY, 10) || 15;
+    if (kv.CFG_CACHE !== undefined && kv.CFG_CACHE !== "") cacheEnabled = (kv.CFG_CACHE !== "0");
+    if (kv.CFG_TOP150 !== undefined && kv.CFG_TOP150 !== "") top150Only = (kv.CFG_TOP150 !== "0");
+    if (kv.ABUSE_KEY !== undefined) hasAbuseKey = (kv.ABUSE_KEY === "1");
+    summaryExists = (kv.SUM_OK === "1");
+    cacheExists = (kv.CACHE_OK === "1" && summaryExists);
+    cachedLogSize = parseInt(kv.CSIZE, 10) || 0;
+    isBuildingBg = (kv.LOCKED === "1");
+
+    const pend = kv.PEND || "NONE";
+    const pBar = document.getElementById("pendingBar");
+    if (pend !== "NONE" && pend.includes("|")) {
+      const pParts = pend.split("|");
+      const targetEp = parseInt(pParts[0], 10) || 0;
+      const nowEp = Math.floor(Date.now() / 1000);
+      const left = Math.max(0, targetEp - nowEp);
+      pBar.style.display = "flex";
+      document.getElementById("pendingTitle").textContent = `WI-FI CUT — SHUTDOWN IN ${left}s`;
+      document.getElementById("pendingSub").textContent = `IP: ${pParts[1] || "unknown"} (${pParts[2] || "root"})`;
+    } else {
+      pBar.style.display = "none";
+    }
+
+    if (kv.AMETA) {
+      lastAuthMeta = kv.AMETA;
+      lastLogSizeBytes = parseInt(kv.AMETA.split("|")[0], 10) || 0;
+      document.getElementById("logSizePill").textContent = formatBytes(lastLogSizeBytes);
+      if (!initialLoadDone) {
+        if (lastLogSizeBytes > 0) {
+          const detail = !cacheEnabled ? "Caching off — parsing fresh…" : (cacheExists ? "Reading cached stats…" : "Preparing index…");
+          setLoadingUI(`Loading ${formatBytes(lastLogSizeBytes)} log…`, detail, null);
+        } else {
+          setLoadingUI("Loading dashboard…", "Log is empty", null);
+        }
+      }
+    }
+
+    if (sawOff) {
+      lastOffMeta = kv.OMETA || "";
+      offLines = offBuf;
+      renderOffending();
+    }
+
+    if (sawFeed) {
+      lastFeedMeta = kv.AMETA || "";
+      feedLines = feedBuf;
+      document.getElementById("cntFeedTab").textContent = String(feedLines.length);
+      renderFeed();
+    }
+
+    renderKillSwitchUI();
+
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    const ss = String(now.getSeconds()).padStart(2, "0");
+    document.getElementById("lastSyncLbl").textContent = `${hh}:${mm}:${ss}`;
+  } finally {
+    isFastPolling = false;
+  }
+}
+
+async function loadStats(force = false) {
+  if (isStatsLoading) return;
+  if (!force && !statsBusy && lastAuthMeta && lastAuthMeta === lastStatsMeta) {
+    hideLoadingOverlay();
+    return;
+  }
+
+  if (lastAuthMeta === "0|0") {
+    lastStatsMeta = "0|0";
+    statsBusy = false;
+    allIps = [];
+    currentLoginCount = 0;
+    totalUniqueIps = 0;
+    document.getElementById("stConn").textContent = "0";
+    document.getElementById("stIps").textContent = "0";
+    document.getElementById("stFail").textContent = "0";
+    document.getElementById("stOk").textContent = "0";
+    document.getElementById("cntIpsTab").textContent = "0";
+    allPageItems = [];
+    allTotalMatched = 0;
+    allPage = 1;
+    renderIps();
+    renderKillSwitchUI();
+    hideLoadingOverlay();
+    return;
+  }
+
+  isStatsLoading = true;
+  try {
+    const targetMeta = lastAuthMeta;
+    const delta = lastLogSizeBytes - cachedLogSize;
+    const needsBgProgress = cacheEnabled && (isBuildingBg || (lastLogSizeBytes > 0 && (!summaryExists || cachedLogSize === 0 || delta < 0 || delta >= LARGE_DELTA_BYTES)));
+
+    if (needsBgProgress) {
+      if (!initialLoadDone) {
+        setLoadingUI("Indexing Dropbear log…", `Scanning ${formatBytes(lastLogSizeBytes)}…`, null);
+      } else if (!allIps.length) {
+        document.getElementById("viewIps").innerHTML = `<div class="card empty">Building index for ${escHtml(formatBytes(lastLogSizeBytes))} log…</div>`;
+      }
+      const bg = await runBgBuildWithProgress();
+      if (bg && bg.err) {
+        statsBusy = false;
+        lastStatsMeta = "";
+        document.getElementById("viewIps").innerHTML = `<div class="card empty" style="color:var(--red);border-color:rgba(251,113,133,0.4);">Aggregator error:<br><span style="font-family:var(--mono);font-size:11px;color:var(--text-dim);">${escHtml(bg.err)}</span></div>`;
+        showToast("Err: " + bg.err);
+        hideLoadingOverlay();
+        return;
+      }
+      if (!initialLoadDone) {
+        setLoadingUI("Loading top IPs…", "Fetching cached stats…", 99);
+      }
+    }
+
+    const res = await execRoot(buildStatsCmd(), 45000);
+    if (res.errno !== 0 && !res.stdout) {
+      const msg = res.stderr || ("Exit " + res.errno);
+      statsBusy = false;
+      document.getElementById("viewIps").innerHTML = `<div class="card empty" style="color:var(--red);border-color:rgba(251,113,133,0.4);">Stats timeout / error:<br><span style="font-family:var(--mono);font-size:11px;color:var(--text-dim);">${escHtml(msg)}</span></div>`;
+      if (force) showToast("Stats err: " + msg);
+      hideLoadingOverlay();
+      return;
+    }
+
+    const lines = res.stdout.split("\n").map(l => l.replace(/\r$/, "")).filter(Boolean);
+    const busyLine = lines.find(l => l.startsWith("BUSY|"));
+    if (busyLine) {
+      statsBusy = true;
+      if (!initialLoadDone) {
+        setLoadingUI("Indexing Dropbear log…", busyLine.slice(5) || "Building initial log cache…", null);
+      } else if (!allIps.length) {
+        document.getElementById("viewIps").innerHTML = `<div class="card empty">${escHtml(busyLine.slice(5) || "Building initial log cache…")}</div>`;
+      }
+      clearTimeout(statsRetryTimer);
+      statsRetryTimer = setTimeout(() => {
+        if (!document.hidden) loadStats(true);
+      }, 2000);
+      return;
+    }
+
+    const errLine = lines.find(l => l.startsWith("ERR|"));
+    if (errLine) {
+      const msg = errLine.slice(4).trim() || "Aggregator failed";
+      statsBusy = false;
+      lastStatsMeta = "";
+      document.getElementById("viewIps").innerHTML = `<div class="card empty" style="color:var(--red);border-color:rgba(251,113,133,0.4);">Aggregator error:<br><span style="font-family:var(--mono);font-size:11px;color:var(--text-dim);">${escHtml(msg)}</span></div>`;
+      showToast("Err: " + msg);
+      hideLoadingOverlay();
+      return;
+    }
+
+    statsBusy = false;
+    clearTimeout(statsRetryTimer);
+
+    if (!lines.length || lines[0] === "EMPTY") {
+      lastStatsMeta = targetMeta;
+      allIps = [];
+      currentLoginCount = 0;
+      totalUniqueIps = 0;
+      document.getElementById("stConn").textContent = "0";
+      document.getElementById("stIps").textContent = "0";
+      document.getElementById("stFail").textContent = "0";
+      document.getElementById("stOk").textContent = "0";
+      document.getElementById("cntIpsTab").textContent = "0";
+      allPageItems = [];
+      allTotalMatched = 0;
+      allPage = 1;
+      renderIps();
+      renderKillSwitchUI();
+      hideLoadingOverlay();
+      return;
+    }
+
+    let totalConns = 0, uniqueIps = 0, totalFails = 0, totalOk = 0, statsByteSize = 0;
+    const parsedIps = [];
+    let geoAdded = false;
+
+    for (const line of lines) {
+      if (line.startsWith("STATS|")) {
+        const p = line.split("|");
+        totalConns = parseInt(p[1], 10) || 0;
+        uniqueIps = parseInt(p[2], 10) || 0;
+        totalFails = parseInt(p[3], 10) || 0;
+        totalOk = parseInt(p[4], 10) || 0;
+        statsByteSize = parseInt(p[5], 10) || 0;
+      } else if (line.startsWith("IP|")) {
+        const p = line.split("|");
+        const users = (p[7] || "").split(",").filter(Boolean);
+        const uc = parseInt(p[8], 10) || users.length;
+        parsedIps.push({
+          score: parseInt(p[1], 10) || 0,
+          ip: p[2] || "",
+          conns: parseInt(p[3], 10) || 0,
+          fails: parseInt(p[4], 10) || 0,
+          ok: parseInt(p[5], 10) || 0,
+          lastSeen: p[6] || "",
+          users: users,
+          userCount: Math.max(users.length, uc)
+        });
+      } else if (line.startsWith("GEO|")) {
+        const p1 = line.indexOf("|", 4);
+        if (p1 > 4) {
+          if (seedServerGeoLine(line.slice(4, p1), line.slice(p1 + 1))) geoAdded = true;
+        }
+      }
+    }
+
+    if (geoAdded) saveGeoCache();
+    // Only latch lastStatsMeta if the returned STATS byte size caught up with the log
+    if (statsByteSize >= lastLogSizeBytes || lastLogSizeBytes === 0) {
+      lastStatsMeta = targetMeta;
+      cachedLogSize = statsByteSize || lastLogSizeBytes;
+    } else {
+      lastStatsMeta = "";
+      cachedLogSize = statsByteSize;
+      clearTimeout(statsRetryTimer);
+      statsRetryTimer = setTimeout(() => {
+        if (!document.hidden) loadStats(true);
+      }, 2000);
+    }
+    cacheExists = true;
+    summaryExists = true;
+    allIps = parsedIps;
+    currentLoginCount = totalOk;
+    totalUniqueIps = uniqueIps;
+
+    const stC = document.getElementById("stConn");
+    const stI = document.getElementById("stIps");
+    const stF = document.getElementById("stFail");
+    const stO = document.getElementById("stOk");
+    stC.textContent = formatNum(totalConns); stC.title = totalConns.toLocaleString();
+    stI.textContent = formatNum(uniqueIps);  stI.title = uniqueIps.toLocaleString();
+    stF.textContent = formatNum(totalFails); stF.title = totalFails.toLocaleString();
+    stO.textContent = formatNum(totalOk);    stO.title = totalOk.toLocaleString();
+    document.getElementById("cntIpsTab").textContent = formatNum(uniqueIps);
+
+    if (!top150Only && cacheEnabled) {
+      fetchAllIpsPage(allPage);
+    } else {
+      renderIps();
+    }
+    renderKillSwitchUI();
+    hideLoadingOverlay();
+  } finally {
+    isStatsLoading = false;
+  }
+}
+
+async function loadAll(force = false) {
+  const icon = document.getElementById("refreshIcon");
+  if (force && icon) icon.classList.add("spinning");
+  try {
+    await loadFast(force);
+    await loadStats(force);
+    if (force || !initialLoadDone) loadSecurityLists();
+  } finally {
+    if (icon) icon.classList.remove("spinning");
+  }
+}
+
+loadAll(true);
+setInterval(() => {
+  if (autoRefresh && !document.hidden) loadAll(false);
+}, 4000);
+</script>
+</body>
+</html>

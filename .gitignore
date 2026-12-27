@@ -1,0 +1,5 @@
+*.zip
+CODE_REVIEW.md
+AUDIT_REPORT.md
+.DS_Store
+Thumbs.db

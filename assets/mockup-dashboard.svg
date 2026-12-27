@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 660" width="360" height="660" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif">
+  <defs>
+    <linearGradient id="bgGlow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d1726"/>
+      <stop offset="100%" stop-color="#090d14"/>
+    </linearGradient>
+    <linearGradient id="barFail" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fb7185"/>
+    </linearGradient>
+    <linearGradient id="barOk" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="cardBlk" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22131b"/>
+      <stop offset="55%" stop-color="#111824"/>
+    </linearGradient>
+    <linearGradient id="cardOk" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#102120"/>
+      <stop offset="55%" stop-color="#111824"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="660" rx="28" fill="url(#bgGlow)" stroke="#334155" stroke-width="1.5"/>
+  <!-- Header -->
+  <rect x="1" y="1" width="358" height="60" rx="27" fill="#090d14"/>
+  <rect x="1" y="45" width="358" height="16" fill="#090d14"/>
+  <line x1="1" y1="61" x2="359" y2="61" stroke="#1e293b" stroke-width="1"/>
+  <rect x="16" y="15" width="30" height="30" rx="9" fill="#0c2638" stroke="#38bdf8" stroke-opacity="0.45"/>
+  <path d="M31 22l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9v-5l7-3z" fill="none" stroke="#38bdf8" stroke-width="1.8"/>
+  <path d="M28.2 30.5l2 2 3.8-4" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round"/>
+  <circle cx="60" cy="24" r="4" fill="#34d399"/>
+  <text x="70" y="28" fill="#e5edf8" font-size="15" font-weight="700">Dropbear</text>
+  <rect x="56" y="34" width="46" height="15" rx="4" fill="#0c2638"/>
+  <text x="79" y="45" text-anchor="middle" fill="#38bdf8" font-size="9.5" font-weight="700" font-family="monospace">24.8 MB</text>
+  <text x="108" y="45" fill="#64748b" font-size="9.5" font-family="monospace">23:54:08</text>
+  <rect x="218" y="18" width="52" height="24" rx="7" fill="#0d2b24" stroke="#34d399" stroke-opacity="0.5"/>
+  <text x="244" y="34" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">Live 4s</text>
+  <rect x="276" y="18" width="26" height="24" rx="7" fill="#0c2638" stroke="#38bdf8" stroke-opacity="0.45"/>
+  <text x="289" y="34" text-anchor="middle" fill="#38bdf8" font-size="12" font-weight="700">&#x21BB;</text>
+  <rect x="308" y="18" width="36" height="24" rx="7" fill="#161f2e" stroke="#334155"/>
+  <text x="326" y="34" text-anchor="middle" fill="#cbd5e1" font-size="12">&#x2699;</text>
+
+  <!-- Stats Grid -->
+  <rect x="14" y="76" width="79" height="54" rx="11" fill="#111824" stroke="#1e293b"/>
+  <text x="53.5" y="102" text-anchor="middle" fill="#38bdf8" font-size="19" font-weight="800">80K</text>
+  <text x="53.5" y="119" text-anchor="middle" fill="#64748b" font-size="9" font-weight="600">CONNS</text>
+  <rect x="99" y="76" width="79" height="54" rx="11" fill="#111824" stroke="#1e293b"/>
+  <text x="138.5" y="102" text-anchor="middle" fill="#a78bfa" font-size="19" font-weight="800">3.7K</text>
+  <text x="138.5" y="119" text-anchor="middle" fill="#64748b" font-size="9" font-weight="600">IPS</text>
+  <rect x="184" y="76" width="79" height="54" rx="11" fill="#111824" stroke="#1e293b"/>
+  <text x="223.5" y="102" text-anchor="middle" fill="#fb7185" font-size="19" font-weight="800">157K</text>
+  <text x="223.5" y="119" text-anchor="middle" fill="#64748b" font-size="9" font-weight="600">PROBES</text>
+  <rect x="269" y="76" width="77" height="54" rx="11" fill="#111824" stroke="#1e293b"/>
+  <text x="307.5" y="102" text-anchor="middle" fill="#34d399" font-size="19" font-weight="800">2</text>
+  <text x="307.5" y="119" text-anchor="middle" fill="#64748b" font-size="9" font-weight="600">LOGINS</text>
+
+  <!-- Kill-Switch Bar -->
+  <rect x="14" y="142" width="332" height="54" rx="12" fill="#16141e" stroke="#fb7185" stroke-opacity="0.4"/>
+  <text x="28" y="164" fill="#e5edf8" font-size="12.5" font-weight="700">Kill-Switch</text>
+  <rect x="98" y="152" width="48" height="16" rx="8" fill="#3b1622" stroke="#fb7185" stroke-opacity="0.5"/>
+  <text x="122" y="163.5" text-anchor="middle" fill="#fda4af" font-size="8.8" font-weight="700">ARMED</text>
+  <text x="28" y="182" fill="#94a3b8" font-size="10">Persists across reboots &#x2022; 15s delay</text>
+  <rect x="274" y="155" width="58" height="28" rx="8" fill="#0d2b24" stroke="#34d399" stroke-opacity="0.55"/>
+  <text x="303" y="173" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700">Disarm</text>
+
+  <!-- Tabs -->
+  <rect x="14" y="208" width="332" height="36" rx="10" fill="#111824" stroke="#1e293b"/>
+  <rect x="18" y="212" width="108" height="28" rx="7" fill="#0c2638" stroke="#38bdf8" stroke-opacity="0.4"/>
+  <text x="72" y="230" text-anchor="middle" fill="#38bdf8" font-size="11" font-weight="700">Source IPs</text>
+  <text x="180" y="230" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="600">Live Feed</text>
+  <text x="290" y="230" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="600">Logins</text>
+
+  <!-- Search + Filter Pills -->
+  <rect x="14" y="254" width="332" height="34" rx="9" fill="#111824" stroke="#1e293b"/>
+  <text x="28" y="275" fill="#64748b" font-size="11">Search IP, username, country or ISP&#x2026;</text>
+  <rect x="14" y="297" width="38" height="23" rx="11.5" fill="#0c2638" stroke="#38bdf8" stroke-opacity="0.5"/>
+  <text x="33" y="312" text-anchor="middle" fill="#38bdf8" font-size="10.5" font-weight="600">All</text>
+  <rect x="58" y="297" width="54" height="23" rx="11.5" fill="#161f2e" stroke="#1e293b"/>
+  <text x="85" y="312" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="600">Logins</text>
+  <rect x="118" y="297" width="54" height="23" rx="11.5" fill="#161f2e" stroke="#1e293b"/>
+  <text x="145" y="312" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="600">Probes</text>
+  <rect x="178" y="297" width="50" height="23" rx="11.5" fill="#161f2e" stroke="#1e293b"/>
+  <text x="203" y="312" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="600">Users</text>
+  <rect x="262" y="297" width="84" height="23" rx="7" fill="#111824" stroke="#1e293b"/>
+  <text x="304" y="312" text-anchor="middle" fill="#cbd5e1" font-size="10">Top Activity &#x25BE;</text>
+
+  <!-- IP Card 1: Blocked -->
+  <rect x="14" y="332" width="332" height="148" rx="12" fill="url(#cardBlk)" stroke="#f43f5e" stroke-opacity="0.5"/>
+  <text x="27" y="357" fill="#f1f5f9" font-size="14" font-weight="700" font-family="monospace">203.0.113.42</text>
+  <rect x="196" y="343" width="60" height="19" rx="9.5" fill="#3b1622" stroke="#f43f5e" stroke-opacity="0.55"/>
+  <text x="226" y="356" text-anchor="middle" fill="#fda4af" font-size="9" font-weight="700">BLOCKED</text>
+  <rect x="262" y="343" width="71" height="19" rx="9.5" fill="#351923" stroke="#fb7185" stroke-opacity="0.4"/>
+  <text x="297.5" y="356" text-anchor="middle" fill="#fb7185" font-size="9.5" font-weight="700">412 probe</text>
+  <rect x="27" y="368" width="306" height="4" rx="2" fill="#1e293b"/>
+  <rect x="27" y="368" width="252" height="4" rx="2" fill="url(#barFail)"/>
+  <text x="27" y="388" fill="#e2e8f0" font-size="11">Example Hosting Ltd (AS64496)</text>
+  <rect x="27" y="399" width="36" height="19" rx="5" fill="#161f2e" stroke="#263244"/>
+  <text x="45" y="412" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="monospace">root</text>
+  <rect x="68" y="399" width="44" height="19" rx="5" fill="#161f2e" stroke="#263244"/>
+  <text x="90" y="412" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="monospace">admin</text>
+  <rect x="117" y="399" width="52" height="19" rx="5" fill="#161f2e" stroke="#263244"/>
+  <text x="143" y="412" text-anchor="middle" fill="#94a3b8" font-size="9.5" font-family="monospace">+9 more</text>
+  <text x="333" y="412" text-anchor="end" fill="#64748b" font-size="9.5" font-family="monospace">2026-12-27 23:41</text>
+  <line x1="27" y1="430" x2="333" y2="430" stroke="#1e293b" stroke-width="1"/>
+  <rect x="27" y="440" width="76" height="27" rx="7" fill="#351923" stroke="#fb7185" stroke-opacity="0.5"/>
+  <text x="65" y="457" text-anchor="middle" fill="#fda4af" font-size="10.5" font-weight="700">Abuse 98%</text>
+  <rect x="109" y="440" width="66" height="27" rx="7" fill="#351923" stroke="#f43f5e" stroke-opacity="0.55"/>
+  <text x="142" y="457" text-anchor="middle" fill="#fda4af" font-size="10.5" font-weight="700">Unblock</text>
+  <rect x="181" y="440" width="66" height="27" rx="7" fill="#161f2e" stroke="#334155"/>
+  <text x="214" y="457" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="600">Whitelist</text>
+
+  <!-- IP Card 2: Whitelisted -->
+  <rect x="14" y="492" width="332" height="148" rx="12" fill="url(#cardOk)" stroke="#34d399" stroke-opacity="0.4"/>
+  <text x="27" y="517" fill="#f1f5f9" font-size="14" font-weight="700" font-family="monospace">198.51.100.7</text>
+  <rect x="216" y="503" width="36" height="19" rx="9.5" fill="#0d2b24" stroke="#34d399" stroke-opacity="0.45"/>
+  <text x="234" y="516" text-anchor="middle" fill="#34d399" font-size="9" font-weight="700">WL</text>
+  <rect x="258" y="503" width="75" height="19" rx="9.5" fill="#0d2b24" stroke="#34d399" stroke-opacity="0.4"/>
+  <text x="295.5" y="516" text-anchor="middle" fill="#34d399" font-size="9.5" font-weight="700">2 login</text>
+  <rect x="27" y="528" width="306" height="4" rx="2" fill="#1e293b"/>
+  <rect x="27" y="528" width="102" height="4" rx="2" fill="url(#barOk)"/>
+  <text x="27" y="548" fill="#e2e8f0" font-size="11">Example Telecom Ltd (AS64500)</text>
+  <rect x="27" y="559" width="46" height="19" rx="5" fill="#161f2e" stroke="#263244"/>
+  <text x="50" y="572" text-anchor="middle" fill="#cbd5e1" font-size="10" font-family="monospace">admin</text>
+  <text x="333" y="572" text-anchor="end" fill="#64748b" font-size="9.5" font-family="monospace">2026-12-27 22:15</text>
+  <line x1="27" y1="590" x2="333" y2="590" stroke="#1e293b" stroke-width="1"/>
+  <rect x="27" y="600" width="72" height="27" rx="7" fill="#0d2b24" stroke="#34d399" stroke-opacity="0.45"/>
+  <text x="63" y="617" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">Abuse 0%</text>
+  <rect x="105" y="600" width="54" height="27" rx="7" fill="#161f2e" stroke="#334155"/>
+  <text x="132" y="617" text-anchor="middle" fill="#94a3b8" font-size="10.5" font-weight="600">Block</text>
+  <rect x="165" y="600" width="78" height="27" rx="7" fill="#0d2b24" stroke="#34d399" stroke-opacity="0.45"/>
+  <text x="204" y="617" text-anchor="middle" fill="#34d399" font-size="10.5" font-weight="700">Whitelisted</text>
+</svg>

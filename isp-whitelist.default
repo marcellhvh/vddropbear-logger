@@ -1,0 +1,8 @@
+# VD Dropbear ISP / ASN Whitelist (opt-in — disabled by default)
+# Enable in Settings -> Kill-Switch Whitelist -> "Enable ISP / ASN Whitelist".
+# Use FULL ISP names or ASN IDs (one per line). Avoid short generic substrings.
+# Lines starting with # are ignored.
+#
+# Examples:
+# AS64496
+# Example Telecom Ltd
