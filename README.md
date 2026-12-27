@@ -23,13 +23,22 @@
 
 > Stylized vector mockups of the actual WebUI (with placeholder IPs/ASNs).
 
-<p align="center">
-  <img src="assets/mockup-dashboard.svg" alt="Source IPs Dashboard" width="275" />
-  &nbsp;&nbsp;
-  <img src="assets/mockup-abuse.svg" alt="AbuseIPDB Check and Report Modal" width="275" />
-  &nbsp;&nbsp;
-  <img src="assets/mockup-settings.svg" alt="Settings, Whitelist and Firewall Manager" width="275" />
-</p>
+<table width="100%">
+  <tr>
+    <td align="center" width="33%">
+      <img src="assets/mockup-dashboard.svg" alt="Source IPs Dashboard" width="100%" /><br />
+      <sub><strong>Source IPs Dashboard</strong></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/mockup-abuse.svg" alt="AbuseIPDB Check and Report Modal" width="100%" /><br />
+      <sub><strong>AbuseIPDB v2 Modal</strong></sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="assets/mockup-settings.svg" alt="Settings, Whitelist and Firewall Manager" width="100%" /><br />
+      <sub><strong>Settings &amp; Firewall</strong></sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
