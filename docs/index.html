@@ -2050,8 +2050,8 @@
       const want = m[1].split("\n").map(x => x.trim()).filter(Boolean);
       return want.filter(ip => S.abuseMap[ip]).map(ip => { const d = S.abuseMap[ip]; return `${ip}|${d.abuseConfidenceScore}|${d.totalReports||0}|${d.numDistinctUsers||0}|${d.lastReportedAt||""}|${d.isWhitelisted?1:0}|${d.usageType||""}|${d.isp||""}|${d.domain||""}|${Math.floor(Date.now()/1000)}`; }).join("\n");
     }
-    if (s.includes("ARMED_OK")) { S.ksArmed = true; notifyHost(false, "● ONLINE (ARMED)", false); return "ARMED_OK"; }
     if (s.includes("DISARMED_OK")) { S.ksArmed = false; notifyHost(false, "● ONLINE (DISARMED)", false); return "DISARMED_OK"; }
+    if (s.includes("ARMED_OK")) { S.ksArmed = true; notifyHost(false, "● ONLINE (ARMED)", false); return "ARMED_OK"; }
     if (s.includes("vddropbear-shutdown-delay")) { const dm = s.match(/echo "(\d+)"/); if (dm) S.ksDelay = +dm[1]; return "OK"; }
     if (s.includes("svc wifi enable")) { S.pending = "NONE"; notifyHost(false, "● ONLINE (CANCELLED)", false); return "OK"; }
     if (s.includes("vddropbear-stats.cache") && s.includes("rm -f") && s.includes(": >")) { S.ips = []; S.feed = []; S.offending = []; S.logBytes = 0; S.rev++; return "OK"; }
