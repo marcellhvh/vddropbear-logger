@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # APatch & KernelSU installer hook (APatch/KSU ignore custom META-INF update-binary)
 
-ui_print "- Installing VD Dropbear Auth Logger v1.0.0"
+ui_print "- Installing VD Dropbear Auth Logger v1.0.1"
 
 # Permissions on staged module files
 chmod 0755 "$MODPATH/service.sh" "$MODPATH/action.sh" "$MODPATH/aggregate.sh" "$MODPATH/sync-cache.sh" 2>/dev/null

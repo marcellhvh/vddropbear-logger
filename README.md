@@ -4,7 +4,7 @@
 
 **Fast, cached SSH honeypot monitor, firewall manager, AbuseIPDB checker/reporter, and optional unauthorized-login kill-switch for `vd-dropbear`.**
 
-![Version](https://img.shields.io/badge/version-v1.0.0-38bdf8?style=flat-square)
+![Version](https://img.shields.io/badge/version-v1.0.1-38bdf8?style=flat-square)
 ![Managers](https://img.shields.io/badge/root-APatch%20%7C%20KernelSU%20%7C%20Magisk-34d399?style=flat-square)
 ![Shell](https://img.shields.io/badge/runtime-Pure%20POSIX%20sh%20%2B%20AWK-a78bfa?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-f59e0b?style=flat-square)
@@ -59,7 +59,7 @@
 ## Installation
 
 1. Install **`vd-dropbear`** first and confirm `/data/adb/vddropbear/state/daemon.log` exists.
-2. Download `vddropbear-logger-v1.0.0.zip` from [Releases](../../releases).
+2. Download `vddropbear-logger-v1.0.1.zip` from [Releases](../../releases).
 3. Flash in **APatch**, **KernelSU**, or **Magisk**, then reboot.
 4. Open the module **WebUI**:
    - Go to **Settings → Kill-Switch Whitelist** to add your own exact IPv4/IPv6 addresses (and optionally opt into **ISP / ASN Whitelist** using full ISP names or ASN IDs like `AS64496`).

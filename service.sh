@@ -846,7 +846,7 @@ restore_blocked_ips() {
 
     ARM_STATE="DISARMED"
     [ -f "$ARM_FLAG" ] && ARM_STATE="ARMED"
-    printf '[%s] WATCHER_STARTED v1.0.0 bb=%s killswitch=%s delay=%ss baseline=%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "${BB:-none}" "$ARM_STATE" "$(cat "$DELAY_FILE" 2>/dev/null)" "$(tr -cd '0-9' < "$BASELINE_FILE" 2>/dev/null)" >> "$DBG_LOG"
+    printf '[%s] WATCHER_STARTED v1.0.1 bb=%s killswitch=%s delay=%ss baseline=%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "${BB:-none}" "$ARM_STATE" "$(cat "$DELAY_FILE" 2>/dev/null)" "$(tr -cd '0-9' < "$BASELINE_FILE" 2>/dev/null)" >> "$DBG_LOG"
 
     # Load caching/sync settings
     CFG_CACHE=1
