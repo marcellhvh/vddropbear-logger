@@ -8,8 +8,11 @@
 ![Managers](https://img.shields.io/badge/root-APatch%20%7C%20KernelSU%20%7C%20Magisk-34d399?style=flat-square)
 ![Shell](https://img.shields.io/badge/runtime-Pure%20POSIX%20sh%20%2B%20AWK-a78bfa?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-f59e0b?style=flat-square)
+![Built with](https://img.shields.io/badge/built%20with-Google%20Gemini%20(Antigravity)-4285f4?style=flat-square)
 
 </div>
+
+> **AI Disclosure:** This module was designed, written, audited, and documented collaboratively with **Google Gemini (Antigravity)**. Putting this front and center for full transparency—every script, WebUI feature, and fix was built through interactive human–AI iteration and tested directly on Android hardware.
 
 ---
 
@@ -82,9 +85,9 @@ webroot/index.html       ──► APatch / KernelSU WebUI
 - Config, API key, whitelist, and blocklist files are written with `chmod 600`.
 - **Important:** Only enable the **ISP / ASN Whitelist** toggle if you understand that an ISP or ASN entry allows any host on that network; exact IP whitelisting is always safer.
 
-## AI Disclosure & Credits
+## Credits
 
-- **Full Disclosure:** This repository was built collaboratively with **Google Gemini (Antigravity)** acting as AI contributor across architecture, shell/AWK implementation, WebUI design, security auditing, and documentation.
+- **AI Collaborator / Contributor:** **Google Gemini (Antigravity)** (see AI Disclosure at the top of this README).
 - **Companion Module:** Built as a companion for **`vd-dropbear`** by **VD171**.
 
 ## License
