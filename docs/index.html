@@ -1103,6 +1103,72 @@
   }
   .modal-actions button { flex: 1; padding: 8px 10px; }
 
+  #warnOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    background: rgba(6, 9, 15, 0.94);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .warn-card {
+    width: 100%;
+    max-width: 420px;
+    background: #140f14;
+    border: 1px solid rgba(251, 113, 133, 0.55);
+    border-radius: 16px;
+    padding: 18px 16px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+  }
+  .warn-badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(244, 63, 94, 0.2);
+    border: 1px solid rgba(244, 63, 94, 0.55);
+    color: #fda4af;
+    margin-bottom: 8px;
+  }
+  .warn-title {
+    font-size: 16px;
+    font-weight: 800;
+    color: #ffe4e6;
+    margin-bottom: 10px;
+    line-height: 1.3;
+  }
+  .warn-list {
+    margin: 0 0 14px 18px;
+    font-size: 12px;
+    line-height: 1.55;
+    color: #e2e8f0;
+  }
+  .warn-list li { margin-bottom: 6px; }
+  .warn-list code {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #fda4af;
+  }
+  #btnWarnDismiss {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    font-weight: 700;
+    border-radius: 10px;
+  }
+  #btnWarnDismiss:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    background: #1f2937;
+    color: #94a3b8;
+    border-color: rgba(148, 163, 184, 0.25);
+  }
+
   .empty {
     text-align: center;
     color: var(--muted);
@@ -1146,53 +1212,171 @@
   }
 </style>
 <style>
-  body { padding-bottom: 92px !important; }
-  .toast { bottom: 68px !important; }
+  body.is-phone-mode { padding-bottom: 92px !important; }
+  body.is-phone-mode .toast { bottom: 68px !important; }
+  body.is-embed { padding-bottom: 36px !important; }
+  body.is-embed #demoDock { display: none !important; }
   #demoDock {
-    position: fixed;
-    left: 50%;
-    bottom: 12px;
-    transform: translateX(-50%);
-    z-index: 120;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: nowrap;
-    max-width: calc(100vw - 16px);
-    overflow-x: auto;
-    padding: 7px 9px;
-    border-radius: 999px;
-    background: rgba(11, 17, 28, 0.96);
-    border: 1px solid rgba(56, 189, 248, 0.45);
+    position: fixed; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 120;
+    display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;
+    max-width: calc(100vw - 16px); overflow-x: auto; padding: 7px 9px; border-radius: 999px;
+    background: rgba(11, 17, 28, 0.96); border: 1px solid rgba(56, 189, 248, 0.45);
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
   }
-  .demo-tag {
-    font-size: 9.5px;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    color: #38bdf8;
-    padding: 0 6px 0 4px;
-    white-space: nowrap;
+  .demo-tag { font-size: 9.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #38bdf8; padding: 0 5px 0 3px; white-space: nowrap; }
+  .demo-btn { padding: 5px 9px !important; font-size: 11px !important; font-weight: 700 !important; border-radius: 999px !important; border: 1px solid rgba(148,163,184,0.25) !important; background: #162033 !important; color: #e5edf8 !important; white-space: nowrap; cursor: pointer; }
+  .demo-btn.sim-ok { border-color: rgba(52,211,153,0.5) !important; color: #34d399 !important; background: rgba(52,211,153,0.12) !important; }
+  .demo-btn.sim-burst { border-color: rgba(251,113,133,0.5) !important; color: #fda4af !important; background: rgba(251,113,133,0.12) !important; }
+
+  #bootSimOverlay {
+    position: fixed; inset: 0; z-index: 500; background: #000; color: #fff;
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 28px 22px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
-  .demo-btn {
-    padding: 5px 10px !important;
-    font-size: 11px !important;
-    font-weight: 700 !important;
-    border-radius: 999px !important;
-    border: 1px solid rgba(148, 163, 184, 0.25) !important;
-    background: #162033 !important;
-    color: #e5edf8 !important;
-    white-space: nowrap;
-    cursor: pointer;
+  .bs-logo { font-size: 32px; font-weight: 800; letter-spacing: 0.08em; margin-bottom: 10px; }
+  .bs-mi { color: #ff6900; }
+  .bs-sub { font-size: 12px; color: #94a3b8; letter-spacing: 0.04em; margin-top: 6px; }
+  .bs-warn { font-size: 12px; color: #fda4af; max-width: 280px; line-height: 1.5; margin-top: 14px; font-family: ui-monospace, monospace; }
+  .bs-spin { width: 28px; height: 28px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,0.15); border-top-color: #ff6900; animation: bsSpin 0.8s linear infinite; margin-top: 22px; }
+  @keyframes bsSpin { to { transform: rotate(360deg); } }
+  .bs-rec-card { width: 100%; max-width: 300px; border: 1px solid rgba(251,113,133,0.45); background: #100b0f; border-radius: 14px; padding: 18px 14px; text-align: left; }
+  .bs-rec-title { font-size: 14px; font-weight: 800; color: #fda4af; margin-bottom: 8px; }
+  .bs-rec-body { font-size: 11.5px; color: #cbd5e1; line-height: 1.5; margin-bottom: 12px; }
+  .bs-rec-btn { width: 100%; padding: 9px 12px; border-radius: 9px; font-size: 12px; font-weight: 700; margin-top: 6px; cursor: pointer; }
+  .bs-rec-btn.primary { background: rgba(56,189,248,0.18); border: 1px solid rgba(56,189,248,0.55); color: #7dd3fc; }
+  .bs-rec-btn.safe { background: rgba(52,211,153,0.18); border: 1px solid rgba(52,211,153,0.55); color: #6ee7b7; }
+
+  #desktopShell { display: none; }
+  @media (min-width: 900px) {
+    body.is-desktop {
+      margin: 0 !important; padding: 0 !important; height: 100vh !important; overflow: hidden !important;
+      background:
+        radial-gradient(ellipse 65% 55% at 22% 20%, rgba(56,189,248,0.13), transparent 65%),
+        radial-gradient(ellipse 55% 50% at 80% 75%, rgba(167,139,250,0.12), transparent 65%),
+        #070a10 !important;
+    }
+    body.is-desktop > *:not(#desktopShell) { display: none !important; }
+    body.is-desktop #desktopShell {
+      display: grid !important; grid-template-columns: minmax(340px, 440px) auto;
+      gap: 48px; align-items: center; justify-content: center;
+      height: 100vh; max-width: 1180px; margin: 0 auto; padding: 24px 36px;
+    }
+    .ds-left { display: flex; flex-direction: column; gap: 16px; }
+    .ds-brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .ds-badge { font-size: 10.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(56,189,248,0.14); border: 1px solid rgba(56,189,248,0.38); color: #38bdf8; }
+    .ds-title { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; color: #f1f5f9; line-height: 1.15; }
+    .ds-desc { font-size: 13.5px; color: #94a3b8; line-height: 1.55; }
+    .ds-ai { font-size: 11.5px; color: #cbd5e1; background: rgba(66,133,244,0.1); border: 1px solid rgba(66,133,244,0.35); border-radius: 10px; padding: 9px 12px; line-height: 1.45; }
+    .ds-panel { background: #101724; border: 1px solid rgba(148,163,184,0.18); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 20px 50px rgba(0,0,0,0.35); }
+    .ds-panel-lbl { font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b; display: flex; justify-content: space-between; align-items: center; }
+    .ds-state { color: #34d399; font-family: ui-monospace, monospace; font-size: 10.5px; }
+    .ds-state.warn { color: #fda4af; }
+    .ds-btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .ds-btn { padding: 10px 12px; border-radius: 10px; font-size: 12.5px; font-weight: 700; cursor: pointer; border: 1px solid rgba(148,163,184,0.22); background: #172133; color: #e2e8f0; text-align: left; }
+    .ds-btn:hover { border-color: rgba(56,189,248,0.55); }
+    .ds-btn small { display: block; font-size: 10px; font-weight: 500; color: #94a3b8; margin-top: 2px; }
+    .ds-btn.danger { border-color: rgba(244,63,94,0.45); background: rgba(244,63,94,0.1); color: #fda4af; }
+    .ds-btn.ok { border-color: rgba(52,211,153,0.45); background: rgba(52,211,153,0.1); color: #6ee7b7; }
+    .ds-btn.full { grid-column: 1 / -1; text-align: center; background: #0f172a; }
+    .ds-links { display: flex; gap: 14px; font-size: 12px; }
+    .ds-links a { color: #38bdf8; text-decoration: none; font-weight: 600; }
+    .ds-links a:hover { text-decoration: underline; }
+
+    /* Xiaomi 14T hardware frame */
+    .x14t-wrap { position: relative; display: flex; align-items: center; justify-content: center; }
+    .x14t-frame {
+      position: relative; width: 396px; height: min(838px, calc(100vh - 44px));
+      border-radius: 44px; padding: 9px;
+      background: linear-gradient(145deg, #2d333d 0%, #151920 45%, #242a33 100%);
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.14) inset, 0 30px 80px rgba(0,0,0,0.75), 0 6px 22px rgba(0,0,0,0.5);
+    }
+    .x14t-btn-vol { position: absolute; right: -3px; top: 158px; width: 3.5px; height: 92px; border-radius: 0 3px 3px 0; background: #2c333e; box-shadow: inset 0 1px 0 rgba(255,255,255,0.2); }
+    .x14t-btn-pwr { position: absolute; right: -3px; top: 274px; width: 3.5px; height: 50px; border-radius: 0 3px 3px 0; background: #363f4d; box-shadow: inset 0 1px 0 rgba(255,255,255,0.25); }
+    .x14t-screen { position: relative; width: 100%; height: 100%; border-radius: 36px; overflow: hidden; background: #090d14; display: flex; flex-direction: column; }
+    .x14t-statusbar {
+      position: relative; height: 34px; background: #090d14;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 22px; font-size: 11.5px; font-weight: 700; color: #e2e8f0; flex-shrink: 0; z-index: 5;
+    }
+    .x14t-punch {
+      position: absolute; left: 50%; top: 9px; transform: translateX(-50%);
+      width: 13px; height: 13px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #1d2c42 0%, #05070b 58%, #000 100%);
+      box-shadow: 0 0 0 1.5px rgba(255,255,255,0.08), 0 0 4px rgba(0,0,0,0.9); pointer-events: none;
+    }
+    .x14t-sysicons { display: flex; align-items: center; gap: 6px; font-size: 10.5px; }
+    .x14t-wifi-off { color: #fb7185; text-decoration: line-through; }
+    #phoneFrame { flex: 1; width: 100%; border: none; background: #090d14; display: block; }
+    .x14t-nav { height: 18px; background: #090d14; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .x14t-pill { width: 118px; height: 4px; border-radius: 999px; background: rgba(226,232,240,0.38); }
   }
-  .demo-btn.sim-ok { border-color: rgba(52, 211, 153, 0.5) !important; color: #34d399 !important; background: rgba(52, 211, 153, 0.12) !important; }
-  .demo-btn.sim-burst { border-color: rgba(251, 113, 133, 0.5) !important; color: #fda4af !important; background: rgba(251, 113, 133, 0.12) !important; }
-  .demo-btn:active { transform: scale(0.96); }
 </style>
 </head>
 <body>
+<div id="desktopShell" aria-label="Interactive Xiaomi 14T live demo">
+  <div class="ds-left">
+    <div class="ds-brand">
+      <span class="ds-badge">v1.0.0 • Interactive Demo</span>
+      <span class="ds-badge" style="color:#6ee7b7;border-color:rgba(52,211,153,0.4);background:rgba(52,211,153,0.12);">Xiaomi 14T Frame</span>
+    </div>
+    <h1 class="ds-title">VD Dropbear Auth Logger</h1>
+    <p class="ds-desc">
+      The <strong>real module WebUI</strong> running inside a simulated Xiaomi 14T bezel with an in-memory mock root bridge. Zero real phone data or external API calls are made.
+    </p>
+    <div class="ds-ai">
+      <strong>AI Disclosure:</strong> Built collaboratively with <strong>Google Gemini (Antigravity)</strong>. Every screen, warning, AbuseIPDB modal, and kill-switch flow shown here mirrors the shipped APatch / KernelSU module.
+    </div>
+    <div class="ds-panel">
+      <div class="ds-panel-lbl">
+        <span>Traffic Simulator</span>
+        <span class="ds-state" id="dsStatus">● ONLINE</span>
+      </div>
+      <div class="ds-btn-grid">
+        <button type="button" class="ds-btn" onclick="sendDemo('probe')">+ SSH Probe<small>Failed login / banner scan</small></button>
+        <button type="button" class="ds-btn" onclick="sendDemo('burst')">+ Burst (10)<small>Rapid bot scan flood</small></button>
+        <button type="button" class="ds-btn ok" onclick="sendDemo('login-wl')">+ Login (Whitelisted)<small>Allowed IP (no kill-switch)</small></button>
+        <button type="button" class="ds-btn danger" onclick="sendDemo('login-bad')">+ Login (Non-WL)<small>Triggers cut &amp; bootloop!</small></button>
+        <button type="button" class="ds-btn full" onclick="sendDemo('reset')">↺ Reset Demo (replay 10s warning)</button>
+      </div>
+      <div style="font-size:11px;color:#64748b;line-height:1.45;">
+        Tip: With <strong>Kill-Switch ARMED</strong>, click <strong>+ Login (Non-WL)</strong> and let the countdown hit 0s to watch the shutdown → bootloop → Safe Mode recovery simulation.
+      </div>
+    </div>
+    <div class="ds-links">
+      <a href="https://github.com/marcellhvh/vddropbear-logger" target="_blank" rel="noopener">GitHub Repo →</a>
+      <a href="https://github.com/marcellhvh/vddropbear-logger/releases/tag/v1.0.0" target="_blank" rel="noopener">Download v1.0.0 ZIP →</a>
+    </div>
+  </div>
+  <div class="x14t-wrap">
+    <div class="x14t-frame">
+      <div class="x14t-btn-vol"></div>
+      <div class="x14t-btn-pwr"></div>
+      <div class="x14t-screen">
+        <div class="x14t-statusbar">
+          <span id="x14tClock">23:54</span>
+          <div class="x14t-punch" aria-hidden="true"></div>
+          <div class="x14t-sysicons">
+            <span id="x14tWifi">WiFi</span>
+            <span>5G</span>
+            <span>87%</span>
+          </div>
+        </div>
+        <iframe id="phoneFrame" title="VD Dropbear Auth Logger WebUI" src="about:blank"></iframe>
+        <div class="x14t-nav"><div class="x14t-pill"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="bootSimOverlay" role="dialog" aria-modal="true" aria-label="Simulated kill-switch bootloop"></div>
+<div id="demoDock" role="region" aria-label="Interactive demo controls">
+  <span class="demo-tag">Demo</span>
+  <button type="button" class="demo-btn" onclick="window.__demoSim('probe')">+ Probe</button>
+  <button type="button" class="demo-btn sim-ok" onclick="window.__demoSim('login-wl')">+ WL Login</button>
+  <button type="button" class="demo-btn sim-burst" onclick="window.__demoSim('login-bad')">+ Non-WL Login</button>
+  <button type="button" class="demo-btn" onclick="window.__demoSim('burst')">+10</button>
+  <button type="button" class="demo-btn" onclick="window.__demoReset()">Reset</button>
+</div>
+
 
 <div id="loadingOverlay" role="status" aria-live="polite">
   <div class="load-card">
@@ -1528,17 +1712,68 @@
   </div>
 </div>
 
+<div id="warnOverlay" role="alertdialog" aria-modal="true" aria-labelledby="warnTitle">
+  <div class="warn-card">
+    <span class="warn-badge">Important Safety Warning</span>
+    <div class="warn-title" id="warnTitle">Read before using the Kill-Switch</div>
+    <ul class="warn-list">
+      <li>If the <strong>Kill-Switch is armed</strong> and any <strong>non-whitelisted IP</strong> logs in via SSH, this module immediately kills Wi-Fi/mobile data, drops port 22, and <strong>powers off your device</strong>.</li>
+      <li>Because the armed state persists across reboots, a repeated or unresolved unauthorized login will effectively <strong>shutdown-loop / bootloop</strong> your phone until cleared.</li>
+      <li><strong>Always whitelist your exact IP first</strong> (Settings → Kill-Switch Whitelist) before arming.</li>
+      <li><strong>Recovery if locked out:</strong> know your root manager's <strong>Safe Mode key combo</strong> (disables modules on boot) or keep your stock <code>init_boot</code> / <code>boot</code> image ready to reflash via fastboot.</li>
+    </ul>
+    <button type="button" id="btnWarnDismiss" class="danger-confirm" disabled onclick="dismissSafetyWarning()">Please wait (10s)…</button>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
-<div id="demoDock" role="region" aria-label="Interactive demo controls">
-  <span class="demo-tag">Live Demo</span>
-  <button type="button" class="demo-btn" onclick="window.__demoSim('probe')">+ Probe</button>
-  <button type="button" class="demo-btn sim-ok" onclick="window.__demoSim('login')">+ Login</button>
-  <button type="button" class="demo-btn sim-burst" onclick="window.__demoSim('burst')">+ Burst (10)</button>
-  <button type="button" class="demo-btn" onclick="window.__demoReset()">Reset</button>
-</div>
 <script>
 (function() {
+  const params = new URLSearchParams(window.location.search);
+  const isEmbed = params.get("embed") === "1";
+  const isDesktopTop = !isEmbed && window.innerWidth >= 900;
+
+  if (isEmbed) {
+    document.body.classList.add("is-embed");
+  } else if (isDesktopTop) {
+    document.body.classList.add("is-desktop");
+    const pf = document.getElementById("phoneFrame");
+    if (pf) pf.src = window.location.pathname + "?embed=1";
+    const clk = document.getElementById("x14tClock");
+    const updClk = () => {
+      const d = new Date();
+      if (clk) clk.textContent = String(d.getHours()).padStart(2,"0") + ":" + String(d.getMinutes()).padStart(2,"0");
+    };
+    updClk(); setInterval(updClk, 30000);
+    window.sendDemo = function(cmd) {
+      if (pf && pf.contentWindow) pf.contentWindow.postMessage({ type: "vddb_demo", cmd }, "*");
+    };
+    window.addEventListener("message", ev => {
+      if (!ev.data || ev.data.type !== "vddb_status") return;
+      const wifiEl = document.getElementById("x14tWifi");
+      const stEl = document.getElementById("dsStatus");
+      if (wifiEl) {
+        wifiEl.textContent = ev.data.wifiOff ? "NO WIFI" : "WiFi";
+        wifiEl.className = ev.data.wifiOff ? "x14t-wifi-off" : "";
+      }
+      if (stEl) {
+        stEl.textContent = ev.data.label || "● ONLINE";
+        stEl.className = "ds-state" + (ev.data.warn ? " warn" : "");
+      }
+    });
+    window.ksu = { exec: function() {} };
+    return;
+  } else {
+    document.body.classList.add("is-phone-mode");
+  }
+
+  function notifyHost(wifiOff, label, warn) {
+    if (isEmbed && window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: "vddb_status", wifiOff, label, warn }, "*");
+    }
+  }
+
   const GEO_DB = {
     "203.0.113.42":   { country: "Germany", countryCode: "DE", city: "Frankfurt", isp: "Example Hosting Ltd", as: "AS64496 Example Hosting" },
     "203.0.113.88":   { country: "Netherlands", countryCode: "NL", city: "Amsterdam", isp: "Demo Cloud BV", as: "AS64501 Demo Cloud" },
@@ -1593,15 +1828,10 @@
       });
     }
     const geoMap = Object.assign({}, GEO_DB);
-    ips.forEach(x => {
-      if (!geoMap[x.ip]) {
-        const list = Object.values(GEO_DB);
-        geoMap[x.ip] = list[x.ip.charCodeAt(x.ip.length - 1) % list.length];
-      }
-    });
+    const vals = Object.values(GEO_DB);
+    ips.forEach(x => { if (!geoMap[x.ip]) geoMap[x.ip] = vals[x.ip.charCodeAt(x.ip.length - 1) % vals.length]; });
     return {
-      ips,
-      geoMap,
+      ips, geoMap,
       abuseMap: JSON.parse(JSON.stringify(ABUSE_SEED)),
       abuseKey: "demo_key_1234567890abcdef_9f2a",
       abuseQuota: 18,
@@ -1612,25 +1842,63 @@
         "[2026-12-27 23:41:11] Login attempt for nonexistent user 'oracle' from 203.0.113.42:44312",
         "[2026-12-27 23:41:12] Exit before auth from 203.0.113.42:44312: (user 'oracle', 3 fails): Disconnect received"
       ],
-      offending: [
-        "[2026-12-27 23:39:01] [WHITELISTED_OK] ip=198.51.100.7 user=admin loc=Hungary (Budapest) - Example Telecom Ltd (AS64500)"
-      ],
+      offending: ["[2026-12-27 23:39:01] [WHITELISTED_OK] ip=198.51.100.7 user=admin loc=Hungary (Budapest) - Example Telecom Ltd (AS64500)"],
       settings: { CACHE_ENABLED: 1, PERSIST_FAST_LOG: 1, BG_SYNC_ENABLED: 1, BG_SYNC_INTERVAL: 60, TOP150_ONLY: 1, ABUSE_AUTOSCAN: 1, ISP_WHITELIST_ENABLED: 0 },
-      ipWl: ["198.51.100.7"],
-      ispWl: [],
-      blocked: ["203.0.113.42", "192.0.2.99"],
-      ksArmed: true,
-      ksDelay: 15,
-      pending: "NONE",
-      rev: 1,
-      logBytes: 24769726
+      ipWl: ["198.51.100.7"], ispWl: [], blocked: ["203.0.113.42", "192.0.2.99"],
+      ksArmed: true, ksDelay: 10, pending: "NONE", pendingIp: "", pendingUsr: "",
+      bootSimActive: false, rev: 1, logBytes: 24769726
     };
   }
 
   let S = makeInitialState();
+  let _bootTimers = [];
   try { localStorage.setItem("vddb_geo_cache_v2", JSON.stringify(S.geoMap)); } catch (e) {}
 
-  // Intercept ipwho.is requests so demo works 100% offline & instantaneously
+  function clearBootTimers() { _bootTimers.forEach(t => clearTimeout(t)); _bootTimers = []; }
+
+  function startBootloopSequence(ip, usr) {
+    if (S.bootSimActive) return;
+    S.bootSimActive = true; S.pending = "NONE"; clearBootTimers();
+    const ov = document.getElementById("bootSimOverlay");
+    if (!ov) return;
+    ov.style.display = "flex";
+    notifyHost(true, "● SHUTTING DOWN", true);
+    ov.innerHTML = `<div class="bs-sub" style="font-size:14px;color:#fda4af;font-weight:700;">Powering off…</div><div class="bs-warn">Kill-switch cut Wi-Fi, killed vddropbear, and dropped port 22 due to unauthorized login from ${ip} (${usr}).</div><div class="bs-spin"></div>`;
+    _bootTimers.push(setTimeout(() => {
+      notifyHost(true, "● BOOTLOOP (1/2)", true);
+      ov.innerHTML = `<div class="bs-logo"><span class="bs-mi">MI</span> HyperOS</div><div class="bs-sub">Booting Android…</div><div class="bs-spin"></div>`;
+    }, 2000));
+    _bootTimers.push(setTimeout(() => {
+      ov.innerHTML = `<div class="bs-logo"><span class="bs-mi">MI</span> HyperOS</div><div class="bs-warn">Armed kill-switch persisted!<br>Unauthorized login detected again — forcing power-off (bootloop simulation)…</div><div class="bs-spin"></div>`;
+    }, 4100));
+    _bootTimers.push(setTimeout(() => {
+      notifyHost(true, "● SAFE MODE RECOVERY", true);
+      ov.innerHTML = `<div class="bs-rec-card"><div class="bs-rec-title">Simulated Bootloop / Lockout</div><div class="bs-rec-body">This is what happens on a real device if the kill-switch fires repeatedly. Recover using your root manager's <strong>Safe Mode key combo</strong> (disables modules) or by flashing stock <code>init_boot</code> / <code>boot</code>.</div><button type="button" class="bs-rec-btn safe" onclick="window.__demoRecover(true)">Hold Vol-Down → Boot Safe Mode</button><button type="button" class="bs-rec-btn primary" onclick="window.__demoRecover(false)">Simulate Stock init_boot Restore</button></div>`;
+    }, 6400));
+  }
+
+  window.__demoRecover = function(safeMode) {
+    clearBootTimers();
+    const ov = document.getElementById("bootSimOverlay");
+    if (!ov) return;
+    ov.innerHTML = `<div class="bs-logo" style="font-size:20px;color:#6ee7b7;">${safeMode ? "Safe Mode Active" : "Stock init_boot Restored"}</div><div class="bs-sub">Modules disabled &amp; Wi-Fi restored. Rebooting cleanly into demo…</div><div class="bs-spin" style="border-top-color:#34d399;"></div>`;
+    _bootTimers.push(setTimeout(() => {
+      S.bootSimActive = false; S.ksArmed = false; S.pending = "NONE";
+      ov.style.display = "none";
+      notifyHost(false, "● ONLINE (DISARMED)", false);
+      if (typeof loadAll === "function") loadAll(true);
+      if (typeof showToast === "function") showToast(safeMode ? "Recovered via Safe Mode (kill-switch disarmed)" : "Recovered via init_boot restore");
+    }, 1500));
+  };
+
+  setInterval(() => {
+    if (S.pending === "NONE" || S.bootSimActive) return;
+    const ep = parseInt(String(S.pending).split("|")[0], 10) || 0;
+    const nowEp = Math.floor(Date.now() / 1000);
+    if (ep > 0 && nowEp >= ep) startBootloopSequence(S.pendingIp || "203.0.113.88", S.pendingUsr || "root");
+    else if (ep > 0) notifyHost(true, `● CUT — OFF IN ${Math.max(0, ep - nowEp)}s`, true);
+  }, 500);
+
   const origFetch = window.fetch;
   window.fetch = function(url, opts) {
     if (String(url).includes("ipwho.is/")) {
@@ -1639,10 +1907,7 @@
       return Promise.resolve({
         ok: true,
         json: () => Promise.resolve({
-          success: true,
-          country: g.country,
-          country_code: g.countryCode,
-          city: g.city,
+          success: true, country: g.country, country_code: g.countryCode, city: g.city,
           connection: { isp: g.isp, org: g.isp, asn: (g.as || "").replace(/^AS/i, "").split(" ")[0] }
         })
       });
@@ -1650,11 +1915,7 @@
     return origFetch ? origFetch.apply(this, arguments) : Promise.reject(new Error("offline"));
   };
 
-  function totals() {
-    let c = 0, f = 0, o = 0;
-    for (const x of S.ips) { c += x.conns; f += x.fails; o += x.ok; }
-    return { c, u: S.ips.length, f, o };
-  }
+  function totals() { let c = 0, f = 0, o = 0; for (const x of S.ips) { c += x.conns; f += x.fails; o += x.ok; } return { c, u: S.ips.length, f, o }; }
   function isWhitelistedDemo(ip) {
     if (S.ipWl.includes(ip)) return true;
     if (S.settings.ISP_WHITELIST_ENABLED === 1 && S.ispWl.length) {
@@ -1666,46 +1927,29 @@
   }
   function parseHeredoc(cmd) {
     const m = cmd.match(/<<'__VDD_EOF__'\r?\n([\s\S]*?)__VDD_EOF__/);
-    if (!m) return [];
-    return m[1].split("\n").map(l => l.trim()).filter(l => l && !l.startsWith("#"));
+    return m ? m[1].split("\n").map(l => l.trim()).filter(l => l && !l.startsWith("#")) : [];
   }
   function execMock(cmd) {
     const s = String(cmd || "");
-    // Fast poll
     if (s.includes("WATCHER=") && s.includes("AMETA=")) {
-      const lines = [
-        "PID=RUNNING",
-        "WATCHER=RUNNING",
-        `ARM=${S.ksArmed ? "ARMED" : "DISARMED"}`,
-        `BASE=${totals().o}`,
-        `DELAY=${S.ksDelay}`,
-        `PEND=${S.pending}`,
-        `CACHE_OK=${S.settings.CACHE_ENABLED ? 1 : 0}`,
-        `SUM_OK=${S.settings.CACHE_ENABLED ? 1 : 0}`,
-        "LOCKED=0",
-        `CFG_CACHE=${S.settings.CACHE_ENABLED}`,
-        `CFG_TOP150=${S.settings.TOP150_ONLY}`,
-        `ABUSE_KEY=${S.abuseKey ? 1 : 0}`,
-        `CSIZE=${S.logBytes}`,
-        `AMETA=${S.logBytes}|${S.rev}`,
-        `OMETA=${S.offending.length}|${S.rev}`
-      ];
-      lines.push("__OFF_START__", ...S.offending.slice(-200), "__OFF_END__");
-      lines.push("__FEED_START__", ...S.feed.slice(-150), "__FEED_END__");
-      return lines.join("\n");
+      return [
+        "PID=RUNNING", "WATCHER=RUNNING", `ARM=${S.ksArmed ? "ARMED" : "DISARMED"}`,
+        `BASE=${totals().o}`, `DELAY=${S.ksDelay}`, `PEND=${S.pending}`,
+        `CACHE_OK=${S.settings.CACHE_ENABLED ? 1 : 0}`, `SUM_OK=${S.settings.CACHE_ENABLED ? 1 : 0}`, "LOCKED=0",
+        `CFG_CACHE=${S.settings.CACHE_ENABLED}`, `CFG_TOP150=${S.settings.TOP150_ONLY}`,
+        `ABUSE_KEY=${S.abuseKey ? 1 : 0}`, `CSIZE=${S.logBytes}`,
+        `AMETA=${S.logBytes}|${S.rev}`, `OMETA=${S.offending.length}|${S.rev}`,
+        "__OFF_START__", ...S.offending.slice(-200), "__OFF_END__",
+        "__FEED_START__", ...S.feed.slice(-150), "__FEED_END__"
+      ].join("\n");
     }
-    // Stats
     if (s.includes("aggregate.sh") && s.includes("--limit")) {
       const t = totals();
       const sorted = S.ips.slice().sort((a,b) => ((b.ok>0)-(a.ok>0)) || ((b.conns+b.fails+b.ok)-(a.conns+a.fails+a.ok))).slice(0, 150);
       const out = [`STATS|${t.c}|${t.u}|${t.f}|${t.o}|${S.logBytes}|${S.rev}|150`];
-      for (const x of sorted) {
-        const sc = x.conns + x.fails + x.ok;
-        out.push(`IP|${sc}|${x.ip}|${x.conns}|${x.fails}|${x.ok}|${x.lastSeen}|${x.users.slice(0,6).join(",")}|${x.users.length}`);
-      }
+      for (const x of sorted) out.push(`IP|${x.conns+x.fails+x.ok}|${x.ip}|${x.conns}|${x.fails}|${x.ok}|${x.lastSeen}|${x.users.slice(0,6).join(",")}|${x.users.length}`);
       return out.join("\n");
     }
-    // All-IPs paged search/filter
     if (s.includes("vddropbear-page.")) {
       const flt = (s.match(/-v flt="([^"]*)"/) || [,"all"])[1];
       const q = ((s.match(/-v q="([^"]*)"/) || [,""])[1] || "").toLowerCase();
@@ -1716,105 +1960,45 @@
       if (flt === "ok") list = list.filter(x => x.ok > 0);
       else if (flt === "fail") list = list.filter(x => x.fails > 0 && x.ok === 0);
       else if (flt === "users") list = list.filter(x => x.users.length > 0);
-      if (q) list = list.filter(x => {
-        const g = S.geoMap[x.ip] || {};
-        return x.ip.toLowerCase().includes(q) || x.users.some(u => u.toLowerCase().includes(q)) || `${g.country||""} ${g.city||""} ${g.isp||""} ${g.as||""}`.toLowerCase().includes(q);
-      });
-      list.sort((a,b) => srt === "recent"
-        ? b.lastSeen.localeCompare(a.lastSeen)
-        : ((b.ok>0)-(a.ok>0)) || ((b.conns+b.fails+b.ok)-(a.conns+a.fails+a.ok)));
+      if (q) list = list.filter(x => { const g = S.geoMap[x.ip] || {}; return x.ip.toLowerCase().includes(q) || x.users.some(u => u.toLowerCase().includes(q)) || `${g.country||""} ${g.city||""} ${g.isp||""} ${g.as||""}`.toLowerCase().includes(q); });
+      list.sort((a,b) => srt === "recent" ? b.lastSeen.localeCompare(a.lastSeen) : ((b.ok>0)-(a.ok>0)) || ((b.conns+b.fails+b.ok)-(a.conns+a.fails+a.ok)));
       const out = [`TOTAL|${list.length}`];
-      for (const x of list.slice(st - 1, en)) {
-        const sc = x.conns + x.fails + x.ok;
-        out.push(`IP|${sc}|${x.ip}|${x.conns}|${x.fails}|${x.ok}|${x.lastSeen}|${x.users.slice(0,6).join(",")}|${x.users.length}`);
-      }
+      for (const x of list.slice(st - 1, en)) out.push(`IP|${x.conns+x.fails+x.ok}|${x.ip}|${x.conns}|${x.fails}|${x.ok}|${x.lastSeen}|${x.users.slice(0,6).join(",")}|${x.users.length}`);
       return out.join("\n");
     }
-    // Security lists load
-    if (s.includes("__IPWL_START__")) {
-      return ["__IPWL_START__", ...S.ipWl, "__IPWL_END__", "__ISPWL_START__", ...S.ispWl, "__ISPWL_END__", "__BLK_START__", ...S.blocked, "__BLK_END__"].join("\n");
-    }
-    // Write whitelist files
-    if (s.includes("vddropbear-ip-whitelist.txt") && s.includes("__VDD_EOF__")) {
-      S.ipWl = parseHeredoc(s);
-      return "WRITE_OK";
-    }
-    if (s.includes("vddropbear-isp-whitelist.txt") && s.includes("__VDD_EOF__")) {
-      S.ispWl = parseHeredoc(s);
-      return "WRITE_OK";
-    }
-    // Block / unblock single or all
-    if (s.includes("BLK_OK")) {
-      S.blocked = parseHeredoc(s);
-      return "BLK_OK";
-    }
-    if (s.includes("UNBLK_ALL_OK")) {
-      S.blocked = [];
-      return "UNBLK_ALL_OK";
-    }
-    // Settings status
+    if (s.includes("__IPWL_START__")) return ["__IPWL_START__", ...S.ipWl, "__IPWL_END__", "__ISPWL_START__", ...S.ispWl, "__ISPWL_END__", "__BLK_START__", ...S.blocked, "__BLK_END__"].join("\n");
+    if (s.includes("vddropbear-ip-whitelist.txt") && s.includes("__VDD_EOF__")) { S.ipWl = parseHeredoc(s); return "WRITE_OK"; }
+    if (s.includes("vddropbear-isp-whitelist.txt") && s.includes("__VDD_EOF__")) { S.ispWl = parseHeredoc(s); return "WRITE_OK"; }
+    if (s.includes("BLK_OK")) { S.blocked = parseHeredoc(s); return "BLK_OK"; }
+    if (s.includes("UNBLK_ALL_OK")) { S.blocked = []; return "UNBLK_ALL_OK"; }
     if (s.includes("ABUSE_QUOTA=")) {
       return [
-        `C_EN=${S.settings.CACHE_ENABLED}`,
-        `P_FL=${S.settings.PERSIST_FAST_LOG}`,
-        `B_EN=${S.settings.BG_SYNC_ENABLED}`,
-        `B_IV=${S.settings.BG_SYNC_INTERVAL}`,
-        `T150=${S.settings.TOP150_ONLY}`,
-        `A_AS=${S.settings.ABUSE_AUTOSCAN}`,
-        `I_WL=${S.settings.ISP_WHITELIST_ENABLED}`,
-        `ABUSE_CNT=${Object.keys(S.abuseMap).length}`,
-        `ABUSE_QUOTA=${S.abuseQuota}`,
-        `ST_SZ=${S.settings.CACHE_ENABLED ? 412800 : 0}`,
-        `SUM_SZ=${S.settings.CACHE_ENABLED ? 19400 : 0}`,
-        `FL_SZ=${S.settings.PERSIST_FAST_LOG ? 8421000 : 0}`,
-        `CUR=236696|${S.logBytes}|${Math.floor(Date.now()/1000)}`,
+        `C_EN=${S.settings.CACHE_ENABLED}`, `P_FL=${S.settings.PERSIST_FAST_LOG}`, `B_EN=${S.settings.BG_SYNC_ENABLED}`,
+        `B_IV=${S.settings.BG_SYNC_INTERVAL}`, `T150=${S.settings.TOP150_ONLY}`, `A_AS=${S.settings.ABUSE_AUTOSCAN}`,
+        `I_WL=${S.settings.ISP_WHITELIST_ENABLED}`, `ABUSE_CNT=${Object.keys(S.abuseMap).length}`, `ABUSE_QUOTA=${S.abuseQuota}`,
+        `ST_SZ=${S.settings.CACHE_ENABLED ? 412800 : 0}`, `SUM_SZ=${S.settings.CACHE_ENABLED ? 19400 : 0}`,
+        `FL_SZ=${S.settings.PERSIST_FAST_LOG ? 8421000 : 0}`, `CUR=236696|${S.logBytes}|${Math.floor(Date.now()/1000)}`,
         `SPID=${S.settings.BG_SYNC_ENABLED && S.settings.PERSIST_FAST_LOG ? 4812 : ""}`,
-        `ABUSE_OK=${S.abuseKey ? 1 : 0}`,
-        `ABUSE_LAST4=${S.abuseKey ? S.abuseKey.slice(-4) : ""}`
+        `ABUSE_OK=${S.abuseKey ? 1 : 0}`, `ABUSE_LAST4=${S.abuseKey ? S.abuseKey.slice(-4) : ""}`
       ].join("\n");
     }
-    // Save settings
     if (s.includes("CACHE_ENABLED=%s")) {
       const m = s.match(/printf\s+'[^']+'\s+"(\d)"\s+"(\d)"\s+"(\d)"\s+"(\d+)"\s+"(\d)"\s+"(\d)"\s+"(\d)"/);
-      if (m) {
-        S.settings.CACHE_ENABLED = Number(m[1]);
-        S.settings.PERSIST_FAST_LOG = Number(m[2]);
-        S.settings.BG_SYNC_ENABLED = Number(m[3]);
-        S.settings.BG_SYNC_INTERVAL = Number(m[4]);
-        S.settings.TOP150_ONLY = Number(m[5]);
-        S.settings.ABUSE_AUTOSCAN = Number(m[6]);
-        S.settings.ISP_WHITELIST_ENABLED = Number(m[7]);
-      }
+      if (m) { S.settings.CACHE_ENABLED = +m[1]; S.settings.PERSIST_FAST_LOG = +m[2]; S.settings.BG_SYNC_ENABLED = +m[3]; S.settings.BG_SYNC_INTERVAL = +m[4]; S.settings.TOP150_ONLY = +m[5]; S.settings.ABUSE_AUTOSCAN = +m[6]; S.settings.ISP_WHITELIST_ENABLED = +m[7]; }
       return "SAVED";
     }
-    // AbuseIPDB Key save/remove
-    if (s.includes("KEY_SAVED")) {
-      const km = s.match(/printf '%s' "([^"]+)"/);
-      if (km) S.abuseKey = km[1];
-      return "KEY_SAVED";
-    }
+    if (s.includes("KEY_SAVED")) { const km = s.match(/printf '%s' "([^"]+)"/); if (km) S.abuseKey = km[1]; return "KEY_SAVED"; }
     if (s.includes("KEY_REMOVED")) { S.abuseKey = ""; return "KEY_REMOVED"; }
-    // AbuseIPDB check
     if (s.includes("/api/v2/check")) {
       if (!S.abuseKey) return "NO_KEY";
       const im = s.match(/ipAddress=([^&\s"]+)/);
       const ip = im ? decodeURIComponent(im[1]) : "203.0.113.42";
       if (!S.abuseMap[ip]) {
         const g = S.geoMap[ip] || { isp: "Demo ISP" };
-        S.abuseMap[ip] = {
-          abuseConfidenceScore: Math.min(100, 18 + (ip.charCodeAt(ip.length - 1) * 7) % 82),
-          totalReports: 5 + (ip.charCodeAt(ip.length - 1) % 60),
-          numDistinctUsers: 2 + (ip.charCodeAt(ip.length - 1) % 14),
-          lastReportedAt: new Date().toISOString(),
-          isWhitelisted: false,
-          usageType: "Data Center/Web Hosting/Transit",
-          isp: g.isp,
-          domain: "example.net"
-        };
+        S.abuseMap[ip] = { abuseConfidenceScore: Math.min(100, 18 + (ip.charCodeAt(ip.length - 1) * 7) % 82), totalReports: 5 + (ip.charCodeAt(ip.length - 1) % 60), numDistinctUsers: 2 + (ip.charCodeAt(ip.length - 1) % 14), lastReportedAt: new Date().toISOString(), isWhitelisted: false, usageType: "Data Center/Web Hosting/Transit", isp: g.isp, domain: "example.net" };
       }
       return JSON.stringify({ data: S.abuseMap[ip] });
     }
-    // AbuseIPDB report
     if (s.includes("/api/v2/report")) {
       if (!S.abuseKey) return "NO_KEY";
       const im = s.match(/ip=([^&\s"]+)/);
@@ -1824,96 +2008,57 @@
       S.abuseMap[ip] = Object.assign({}, prev, { abuseConfidenceScore: nextScore, lastReportedAt: new Date().toISOString() });
       return JSON.stringify({ data: { ipAddress: ip, abuseConfidenceScore: nextScore } });
     }
-    // Hydrate AbuseIPDB cache
     if (s.includes("vddropbear-ah.")) {
       const m = s.match(/<<'EOF'\r?\n([\s\S]*?)\r?\nEOF/);
       if (!m) return "";
       const want = m[1].split("\n").map(x => x.trim()).filter(Boolean);
-      return want.filter(ip => S.abuseMap[ip]).map(ip => {
-        const d = S.abuseMap[ip];
-        return `${ip}|${d.abuseConfidenceScore}|${d.totalReports||0}|${d.numDistinctUsers||0}|${d.lastReportedAt||""}|${d.isWhitelisted?1:0}|${d.usageType||""}|${d.isp||""}|${d.domain||""}|${Math.floor(Date.now()/1000)}`;
-      }).join("\n");
+      return want.filter(ip => S.abuseMap[ip]).map(ip => { const d = S.abuseMap[ip]; return `${ip}|${d.abuseConfidenceScore}|${d.totalReports||0}|${d.numDistinctUsers||0}|${d.lastReportedAt||""}|${d.isWhitelisted?1:0}|${d.usageType||""}|${d.isp||""}|${d.domain||""}|${Math.floor(Date.now()/1000)}`; }).join("\n");
     }
-    // Kill-switch controls
-    if (s.includes("ARMED_OK")) { S.ksArmed = true; return "ARMED_OK"; }
-    if (s.includes("DISARMED_OK")) { S.ksArmed = false; return "DISARMED_OK"; }
-    if (s.includes("vddropbear-shutdown-delay")) {
-      const dm = s.match(/echo "(\d+)"/);
-      if (dm) S.ksDelay = Number(dm[1]);
-      return "OK";
-    }
-    if (s.includes("svc wifi enable")) { S.pending = "NONE"; return "OK"; }
-    if (s.includes("vddropbear-stats.cache") && s.includes("rm -f") && s.includes(": >")) {
-      S.ips = []; S.feed = []; S.offending = []; S.logBytes = 0; S.rev++;
-      return "OK";
-    }
+    if (s.includes("ARMED_OK")) { S.ksArmed = true; notifyHost(false, "● ONLINE (ARMED)", false); return "ARMED_OK"; }
+    if (s.includes("DISARMED_OK")) { S.ksArmed = false; notifyHost(false, "● ONLINE (DISARMED)", false); return "DISARMED_OK"; }
+    if (s.includes("vddropbear-shutdown-delay")) { const dm = s.match(/echo "(\d+)"/); if (dm) S.ksDelay = +dm[1]; return "OK"; }
+    if (s.includes("svc wifi enable")) { S.pending = "NONE"; notifyHost(false, "● ONLINE (CANCELLED)", false); return "OK"; }
+    if (s.includes("vddropbear-stats.cache") && s.includes("rm -f") && s.includes(": >")) { S.ips = []; S.feed = []; S.offending = []; S.logBytes = 0; S.rev++; return "OK"; }
     if (s.includes("rm -f") && s.includes("vddropbear-summary.cache")) { S.rev++; return "OK"; }
     if (s.includes("STARTED")) return "STARTED";
     if (s.includes("LOCKED=")) return "LOCKED=0\nSUM_OK=1\nSUM_SIZE=" + S.logBytes + "\nPROG=100|100|100|100|Done\nBGERR=";
     return "OK";
   }
 
-  window.ksu = {
-    exec: function(cmd, opts, cbName) {
-      const out = execMock(cmd);
-      setTimeout(() => {
-        if (typeof window[cbName] === "function") window[cbName](0, out, "");
-      }, 15);
-    }
-  };
+  window.ksu = { exec: function(cmd, opts, cbName) { const out = execMock(cmd); setTimeout(() => { if (typeof window[cbName] === "function") window[cbName](0, out, ""); }, 15); } };
 
   function addEvent(kind) {
+    if (S.bootSimActive) return;
     const keys = Object.keys(GEO_DB);
-    const ip = kind === "login"
-      ? keys[Math.floor(Math.random() * keys.length)]
-      : (Math.random() < 0.7 ? keys[Math.floor(Math.random() * keys.length)] : `198.51.100.${110 + Math.floor(Math.random() * 140)}`);
-    if (!S.geoMap[ip]) {
-      const g = GEO_DB[keys[Math.floor(Math.random() * keys.length)]];
-      S.geoMap[ip] = g;
-      try { localStorage.setItem("vddb_geo_cache_v2", JSON.stringify(S.geoMap)); } catch (e) {}
-    }
-    const g = S.geoMap[ip];
-    const ts = nowTs();
-    const usr = USER_POOL[Math.floor(Math.random() * USER_POOL.length)];
-    const port = 32000 + Math.floor(Math.random() * 28000);
+    let ip;
+    if (kind === "login-wl") ip = S.ipWl[0] || "198.51.100.7";
+    else if (kind === "login-bad") { const nw = keys.filter(k => !isWhitelistedDemo(k)); ip = nw[Math.floor(Math.random() * nw.length)] || "203.0.113.88"; }
+    else ip = Math.random() < 0.7 ? keys[Math.floor(Math.random() * keys.length)] : `198.51.100.${110 + Math.floor(Math.random() * 140)}`;
+    if (!S.geoMap[ip]) { S.geoMap[ip] = GEO_DB[keys[Math.floor(Math.random() * keys.length)]]; try { localStorage.setItem("vddb_geo_cache_v2", JSON.stringify(S.geoMap)); } catch (e) {} }
+    const g = S.geoMap[ip], ts = nowTs(), usr = USER_POOL[Math.floor(Math.random() * USER_POOL.length)], port = 32000 + Math.floor(Math.random() * 28000);
     let rec = S.ips.find(x => x.ip === ip);
-    if (!rec) {
-      rec = { ip, conns: 0, fails: 0, ok: 0, lastSeen: ts, users: [] };
-      S.ips.unshift(rec);
-    }
-    rec.conns += 1;
-    rec.lastSeen = ts;
+    if (!rec) { rec = { ip, conns: 0, fails: 0, ok: 0, lastSeen: ts, users: [] }; S.ips.unshift(rec); }
+    rec.conns += 1; rec.lastSeen = ts;
     if (S.settings.ABUSE_AUTOSCAN === 1 && S.abuseKey && !S.abuseMap[ip] && S.abuseQuota < 800) {
       S.abuseQuota++;
-      S.abuseMap[ip] = {
-        abuseConfidenceScore: kind === "login" ? 64 : 88,
-        totalReports: 24 + Math.floor(Math.random() * 180),
-        numDistinctUsers: 8 + Math.floor(Math.random() * 30),
-        lastReportedAt: new Date().toISOString(),
-        isWhitelisted: false,
-        usageType: "Data Center/Web Hosting/Transit",
-        isp: g.isp,
-        domain: "example.net"
-      };
+      S.abuseMap[ip] = { abuseConfidenceScore: kind === "login-wl" ? 0 : 88, totalReports: kind === "login-wl" ? 0 : 64, numDistinctUsers: kind === "login-wl" ? 0 : 18, lastReportedAt: new Date().toISOString(), isWhitelisted: false, usageType: "Data Center/Web Hosting/Transit", isp: g.isp, domain: "example.net" };
     }
     S.feed.push(`[${ts}] Child connection from ${ip}:${port}`);
-    if (kind === "login") {
-      rec.ok += 1;
-      if (!rec.users.includes(usr)) rec.users.unshift(usr);
+    if (kind === "login-wl" || kind === "login-bad") {
+      rec.ok += 1; if (!rec.users.includes(usr)) rec.users.unshift(usr);
       S.feed.push(`[${ts}] Password auth succeeded for '${usr}' from ${ip}:${port}`);
       const wl = isWhitelistedDemo(ip);
       const status = wl ? "WHITELISTED_OK" : (S.ksArmed ? "UNAUTHORIZED_KILLSWITCH" : "LOGGED_DISARMED");
       S.offending.push(`[${ts}] [${status}] ip=${ip} user=${usr} loc=${g.country} (${g.city}) - ${g.isp} (${g.as})`);
       if (S.ksArmed && !wl) {
-        S.pending = `${Math.floor(Date.now()/1000) + S.ksDelay}|${ip}|${usr}|${g.country}`;
+        S.pendingIp = ip; S.pendingUsr = usr;
+        S.pending = `${Math.floor(Date.now()/1000) + Math.min(S.ksDelay, 10)}|${ip}|${usr}|${g.country}`;
+        notifyHost(true, `● CUT — OFF IN ${Math.min(S.ksDelay, 10)}s`, true);
       }
       S.rev++; S.logBytes += 210;
-      if (typeof showToast === "function") {
-        showToast(S.ksArmed && !wl ? `ALERT: Unauthorized login from ${ip}!` : `Simulated login: ${usr}@${ip}`);
-      }
+      if (typeof showToast === "function") showToast(S.ksArmed && !wl ? `ALERT: Unauthorized login from ${ip}!` : `Simulated login: ${usr}@${ip}`);
     } else {
-      rec.fails += 2;
-      if (!rec.users.includes(usr)) rec.users.unshift(usr);
+      rec.fails += 2; if (!rec.users.includes(usr)) rec.users.unshift(usr);
       S.feed.push(`[${ts}] Bad password attempt for '${usr}' from ${ip}:${port}`);
       S.feed.push(`[${ts}] Exit before auth from ${ip}:${port}: (user '${usr}', 2 fails): Disconnect received`);
       S.rev++; S.logBytes += 260;
@@ -1922,23 +2067,29 @@
   }
 
   window.__demoSim = function(mode) {
-    if (mode === "burst") {
-      for (let i = 0; i < 10; i++) addEvent("probe");
-      if (typeof showToast === "function") showToast("Simulated burst of 10 SSH probes");
-    } else {
-      addEvent(mode);
-    }
+    if (mode === "burst") { for (let i = 0; i < 10; i++) addEvent("probe"); if (typeof showToast === "function") showToast("Simulated burst of 10 SSH probes"); }
+    else addEvent(mode);
     if (typeof loadAll === "function") loadAll(true);
   };
 
   window.__demoReset = function() {
-    S = makeInitialState();
-    try { localStorage.setItem("vddb_geo_cache_v2", JSON.stringify(S.geoMap)); } catch (e) {}
+    clearBootTimers(); S = makeInitialState();
+    const ov = document.getElementById("bootSimOverlay");
+    if (ov) ov.style.display = "none";
+    try { localStorage.setItem("vddb_geo_cache_v2", JSON.stringify(S.geoMap)); localStorage.removeItem("vddb_ks_warning_ack_v1"); } catch (e) {}
     if (typeof abuseCache !== "undefined") { for (const k in abuseCache) delete abuseCache[k]; }
     if (typeof abuseCacheChecked !== "undefined") abuseCacheChecked.clear();
+    notifyHost(false, "● ONLINE (ARMED)", false);
+    if (typeof maybeShowSafetyWarning === "function") maybeShowSafetyWarning();
     if (typeof loadAll === "function") loadAll(true);
     if (typeof showToast === "function") showToast("Demo state reset");
   };
+
+  window.addEventListener("message", ev => {
+    if (!ev.data || ev.data.type !== "vddb_demo") return;
+    if (ev.data.cmd === "reset") window.__demoReset();
+    else window.__demoSim(ev.data.cmd);
+  });
 })();
 </script>
 <script>
@@ -2081,6 +2232,41 @@ function formatBytes(b) {
   return Math.max(1, Math.round(b / 1024)) + " KB";
 }
 
+const WARN_ACK_KEY = "vddb_ks_warning_ack_v1";
+let _warnTimer = null;
+
+function maybeShowSafetyWarning() {
+  try {
+    if (localStorage.getItem(WARN_ACK_KEY) === "1") return;
+  } catch (e) {}
+  const ov = document.getElementById("warnOverlay");
+  const btn = document.getElementById("btnWarnDismiss");
+  if (!ov || !btn) return;
+  ov.style.display = "flex";
+  let left = 10;
+  btn.disabled = true;
+  btn.textContent = `Please wait (${left}s)…`;
+  clearInterval(_warnTimer);
+  _warnTimer = setInterval(() => {
+    left--;
+    if (left <= 0) {
+      clearInterval(_warnTimer);
+      btn.disabled = false;
+      btn.textContent = "I Understand — Continue";
+    } else {
+      btn.textContent = `Please wait (${left}s)…`;
+    }
+  }, 1000);
+}
+
+function dismissSafetyWarning() {
+  const btn = document.getElementById("btnWarnDismiss");
+  if (btn && btn.disabled) return;
+  try { localStorage.setItem(WARN_ACK_KEY, "1"); } catch (e) {}
+  const ov = document.getElementById("warnOverlay");
+  if (ov) ov.style.display = "none";
+}
+
 function showToast(msg) {
   const t = document.getElementById("toast");
   t.textContent = msg;
@@ -2168,6 +2354,7 @@ function hideLoadingOverlay() {
   if (!ov) return;
   setTimeout(() => {
     ov.classList.add("hidden");
+    maybeShowSafetyWarning();
   }, 180);
 }
 
