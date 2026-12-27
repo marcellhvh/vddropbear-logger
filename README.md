@@ -9,8 +9,11 @@
 ![Shell](https://img.shields.io/badge/runtime-Pure%20POSIX%20sh%20%2B%20AWK-a78bfa?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-f59e0b?style=flat-square)
 ![Built with](https://img.shields.io/badge/built%20with-Google%20Gemini%20(Antigravity)-4285f4?style=flat-square)
+[![Live Demo](https://img.shields.io/badge/live%20demo-try%20in%20browser-0ea5e9?style=flat-square)](https://marcellhvh.github.io/vddropbear-logger/)
 
 </div>
+
+> **Interactive Demo:** Try the real WebUI directly in your browser (with simulated probes, logins, bursts, AbuseIPDB modal, kill-switch countdown, whitelist editor, and firewall bans — no real data): **[marcellhvh.github.io/vddropbear-logger](https://marcellhvh.github.io/vddropbear-logger/)**
 
 > **AI Disclosure:** This module was designed, written, audited, and documented collaboratively with **Google Gemini (Antigravity)**. Putting this front and center for full transparency—every script, WebUI feature, and fix was built through interactive human–AI iteration and tested directly on Android hardware.
 
