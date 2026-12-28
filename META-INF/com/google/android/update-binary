@@ -22,6 +22,12 @@ if [ -d /data/adb/modules/vddropbear-logger ]; then
     cp -f "$MODPATH/webroot/index.html" /data/adb/modules/vddropbear-logger/webroot/index.html
     chmod 0755 /data/adb/modules/vddropbear-logger/service.sh /data/adb/modules/vddropbear-logger/action.sh /data/adb/modules/vddropbear-logger/aggregate.sh /data/adb/modules/vddropbear-logger/sync-cache.sh /data/adb/modules/vddropbear-logger/webroot
     chmod 0644 /data/adb/modules/vddropbear-logger/webroot/index.html
+    if [ -d "$MODPATH/bin" ]; then
+        mkdir -p /data/adb/modules/vddropbear-logger/bin
+        cp -f "$MODPATH/bin/curl" "$MODPATH/bin/cacert.pem" /data/adb/modules/vddropbear-logger/bin/
+        chmod 0755 /data/adb/modules/vddropbear-logger/bin /data/adb/modules/vddropbear-logger/bin/curl
+        chmod 0644 /data/adb/modules/vddropbear-logger/bin/cacert.pem
+    fi
 fi
 
 # Mark module as newly updated so service.sh fires one update notification on next start
@@ -61,7 +67,7 @@ EOF
     chmod 600 /data/adb/vddropbear-settings.conf
 fi
 
-ui_print "- Installed VD Dropbear Auth Logger v1.0.1"
+ui_print "- Installed VD Dropbear Auth Logger v1.0.2"
 ui_print "- Added APatch/KSU customize.sh + hot-update support"
 ui_print "- Auto-detects BusyBox/awk & uses setuidgid for notifications"
 ui_print "- Redesigned WebUI with search, filters, pagination & error diagnostics"

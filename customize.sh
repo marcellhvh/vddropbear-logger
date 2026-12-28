@@ -1,13 +1,17 @@
 #!/system/bin/sh
 # APatch & KernelSU installer hook (APatch/KSU ignore custom META-INF update-binary)
 
-ui_print "- Installing VD Dropbear Auth Logger v1.0.1"
+ui_print "- Installing VD Dropbear Auth Logger v1.0.2"
 
 # Permissions on staged module files
 chmod 0755 "$MODPATH/service.sh" "$MODPATH/action.sh" "$MODPATH/aggregate.sh" "$MODPATH/sync-cache.sh" 2>/dev/null
 if [ -d "$MODPATH/webroot" ]; then
     chmod 0755 "$MODPATH/webroot" 2>/dev/null
     chmod 0644 "$MODPATH/webroot/index.html" 2>/dev/null
+fi
+if [ -d "$MODPATH/bin" ]; then
+    chmod 0755 "$MODPATH/bin" "$MODPATH/bin/curl" 2>/dev/null
+    chmod 0644 "$MODPATH/bin/cacert.pem" 2>/dev/null
 fi
 
 # Hot-update live module directory so the new WebUI & aggregator work immediately
@@ -21,6 +25,12 @@ if [ -d "$LIVE_MOD" ] && [ "$MODPATH" != "$LIVE_MOD" ]; then
     [ -f "$MODPATH/webroot/index.html" ] && cp -f "$MODPATH/webroot/index.html" "$LIVE_MOD/webroot/index.html" 2>/dev/null
     chmod 0755 "$LIVE_MOD/service.sh" "$LIVE_MOD/action.sh" "$LIVE_MOD/aggregate.sh" "$LIVE_MOD/sync-cache.sh" "$LIVE_MOD/webroot" 2>/dev/null
     chmod 0644 "$LIVE_MOD/webroot/index.html" 2>/dev/null
+    if [ -d "$MODPATH/bin" ]; then
+        mkdir -p "$LIVE_MOD/bin" 2>/dev/null
+        cp -f "$MODPATH/bin/curl" "$MODPATH/bin/cacert.pem" "$LIVE_MOD/bin/" 2>/dev/null
+        chmod 0755 "$LIVE_MOD/bin" "$LIVE_MOD/bin/curl" 2>/dev/null
+        chmod 0644 "$LIVE_MOD/bin/cacert.pem" 2>/dev/null
+    fi
 fi
 
 # Preserve armed kill-switch state across installs/upgrades; clear any stale pending shutdown

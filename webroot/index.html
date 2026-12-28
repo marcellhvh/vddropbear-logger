@@ -2826,18 +2826,36 @@ async function queryAbuseIp(ip) {
     KEY=$(tr -cd 'A-Za-z0-9_-' < "${ABUSE_KEY_FILE}" 2>/dev/null)
     if [ -z "$KEY" ]; then echo "NO_KEY"; exit 0; fi
     _err="/data/adb/vddropbear-abuse.err.$$"
-    if command -v curl >/dev/null 2>&1; then
-      _body=$(curl -sS -m 10 -G -H "Key: $KEY" -H "Accept: application/json" -w "\\n__HTTP_CODE__:%{http_code}" "${url}" 2>"$_err")
-      _rc=$?
-      rm -f "$_err" 2>/dev/null
-      if [ "$_rc" -eq 0 ]; then printf '%s\\n' "$_body"; exit 0; fi
-      echo "HTTP_ERR|curl exit $_rc"
-      exit 0
-    fi
     BB=""
     for _b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
       [ -x "$_b" ] && BB="$_b" && break
     done
+    CURL_BIN=""
+    CA_ARG=""
+    RES_ARG=""
+    if [ -x "/data/adb/modules/vddropbear-logger/bin/curl" ]; then
+      CURL_BIN="/data/adb/modules/vddropbear-logger/bin/curl"
+      [ -s "/data/adb/modules/vddropbear-logger/bin/cacert.pem" ] && CA_ARG="--cacert /data/adb/modules/vddropbear-logger/bin/cacert.pem"
+      if [ -n "$BB" ]; then
+        _rip=$("$BB" nslookup api.abuseipdb.com 2>/dev/null | "$BB" awk '/^Address/{a=$NF; if (a ~ /^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$/) { print a; exit }}')
+        [ -n "$_rip" ] && RES_ARG="--resolve api.abuseipdb.com:443:$_rip"
+      fi
+    elif command -v curl >/dev/null 2>&1; then
+      CURL_BIN="$(command -v curl)"
+    fi
+    if [ -n "$CURL_BIN" ]; then
+      _body=$("$CURL_BIN" -sS -m 10 $CA_ARG $RES_ARG -G -H "Key: $KEY" -H "Accept: application/json" -w "\\n__HTTP_CODE__:%{http_code}" "${url}" 2>"$_err")
+      _rc=$?
+      if [ "$_rc" -eq 0 ] && [ -n "$_body" ]; then
+        rm -f "$_err" 2>/dev/null
+        printf '%s\\n' "$_body"
+        exit 0
+      fi
+      _emsg=$(tr '\\r\\n' ' ' < "$_err" 2>/dev/null)
+      rm -f "$_err" 2>/dev/null
+      echo "HTTP_ERR|\${_emsg:-curl exit $_rc}"
+      exit 0
+    fi
     if [ -n "$BB" ]; then
       _body=$("$BB" wget -q -O - -T 10 --no-check-certificate --header="Key: $KEY" --header="Accept: application/json" "${url}" 2>"$_err")
       _rc=$?
@@ -3007,18 +3025,36 @@ async function submitAbuseReport(ip) {
     KEY=$(tr -cd 'A-Za-z0-9_-' < "${ABUSE_KEY_FILE}" 2>/dev/null)
     if [ -z "$KEY" ]; then echo "NO_KEY"; exit 0; fi
     _err="/data/adb/vddropbear-abuse.err.$$"
-    if command -v curl >/dev/null 2>&1; then
-      _body=$(curl -sS -m 10 -X POST -H "Key: $KEY" -H "Accept: application/json" --data "${postData}" -w "\\n__HTTP_CODE__:%{http_code}" "${url}" 2>"$_err")
-      _rc=$?
-      rm -f "$_err" 2>/dev/null
-      if [ "$_rc" -eq 0 ]; then printf '%s\\n' "$_body"; exit 0; fi
-      echo "HTTP_ERR|curl exit $_rc"
-      exit 0
-    fi
     BB=""
     for _b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
       [ -x "$_b" ] && BB="$_b" && break
     done
+    CURL_BIN=""
+    CA_ARG=""
+    RES_ARG=""
+    if [ -x "/data/adb/modules/vddropbear-logger/bin/curl" ]; then
+      CURL_BIN="/data/adb/modules/vddropbear-logger/bin/curl"
+      [ -s "/data/adb/modules/vddropbear-logger/bin/cacert.pem" ] && CA_ARG="--cacert /data/adb/modules/vddropbear-logger/bin/cacert.pem"
+      if [ -n "$BB" ]; then
+        _rip=$("$BB" nslookup api.abuseipdb.com 2>/dev/null | "$BB" awk '/^Address/{a=$NF; if (a ~ /^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$/) { print a; exit }}')
+        [ -n "$_rip" ] && RES_ARG="--resolve api.abuseipdb.com:443:$_rip"
+      fi
+    elif command -v curl >/dev/null 2>&1; then
+      CURL_BIN="$(command -v curl)"
+    fi
+    if [ -n "$CURL_BIN" ]; then
+      _body=$("$CURL_BIN" -sS -m 10 $CA_ARG $RES_ARG -X POST -H "Key: $KEY" -H "Accept: application/json" --data "${postData}" -w "\\n__HTTP_CODE__:%{http_code}" "${url}" 2>"$_err")
+      _rc=$?
+      if [ "$_rc" -eq 0 ] && [ -n "$_body" ]; then
+        rm -f "$_err" 2>/dev/null
+        printf '%s\\n' "$_body"
+        exit 0
+      fi
+      _emsg=$(tr '\\r\\n' ' ' < "$_err" 2>/dev/null)
+      rm -f "$_err" 2>/dev/null
+      echo "HTTP_ERR|\${_emsg:-curl exit $_rc}"
+      exit 0
+    fi
     if [ -n "$BB" ]; then
       _body=$("$BB" wget -q -O - -T 10 --no-check-certificate --header="Key: $KEY" --header="Accept: application/json" --post-data="${postData}" "${url}" 2>"$_err")
       _rc=$?

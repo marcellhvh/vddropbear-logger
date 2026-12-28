@@ -439,8 +439,21 @@ autoscan_abuse_ip() {
     _enc_ip=$(printf '%s' "$_ip" | sed 's/:/%3A/g')
     _url="https://api.abuseipdb.com/api/v2/check?ipAddress=${_enc_ip}&maxAgeInDays=90"
     _body=""
-    if command -v curl >/dev/null 2>&1; then
-        _body=$(curl -fsS -m 10 -H "Key: $_key" -H "Accept: application/json" "$_url" 2>/dev/null)
+    _curl_bin=""
+    _ca_arg=""
+    _res_arg=""
+    if [ -x "$MODDIR/bin/curl" ]; then
+        _curl_bin="$MODDIR/bin/curl"
+        [ -s "$MODDIR/bin/cacert.pem" ] && _ca_arg="--cacert $MODDIR/bin/cacert.pem"
+        if [ -n "$BB" ]; then
+            _rip=$("$BB" nslookup api.abuseipdb.com 2>/dev/null | "$BB" awk '/^Address/{a=$NF; if (a ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/) { print a; exit }}')
+            [ -n "$_rip" ] && _res_arg="--resolve api.abuseipdb.com:443:$_rip"
+        fi
+    elif command -v curl >/dev/null 2>&1; then
+        _curl_bin="$(command -v curl)"
+    fi
+    if [ -n "$_curl_bin" ]; then
+        _body=$("$_curl_bin" -fsS -m 10 $_ca_arg $_res_arg -H "Key: $_key" -H "Accept: application/json" "$_url" 2>/dev/null)
     elif [ -n "$BB" ]; then
         _body=$("$BB" wget -q -O - -T 10 --no-check-certificate --header="Key: $_key" --header="Accept: application/json" "$_url" 2>/dev/null)
     else
@@ -846,7 +859,7 @@ restore_blocked_ips() {
 
     ARM_STATE="DISARMED"
     [ -f "$ARM_FLAG" ] && ARM_STATE="ARMED"
-    printf '[%s] WATCHER_STARTED v1.0.1 bb=%s killswitch=%s delay=%ss baseline=%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "${BB:-none}" "$ARM_STATE" "$(cat "$DELAY_FILE" 2>/dev/null)" "$(tr -cd '0-9' < "$BASELINE_FILE" 2>/dev/null)" >> "$DBG_LOG"
+    printf '[%s] WATCHER_STARTED v1.0.2 bb=%s killswitch=%s delay=%ss baseline=%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "${BB:-none}" "$ARM_STATE" "$(cat "$DELAY_FILE" 2>/dev/null)" "$(tr -cd '0-9' < "$BASELINE_FILE" 2>/dev/null)" >> "$DBG_LOG"
 
     # Load caching/sync settings
     CFG_CACHE=1

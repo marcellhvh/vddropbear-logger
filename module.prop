@@ -1,6 +1,6 @@
 id=vddropbear-logger
 name=VD Dropbear Auth Logger
-version=v1.0.1
-versionCode=101
+version=v1.0.2
+versionCode=102
 author=marcellhvh
 description=Fast APatch/KSU/Magisk cached SSH honeypot logger & WebUI for vd-dropbear with AbuseIPDB v2 integration, persistent IP/ISP-ASN whitelisting, one-tap firewall bans, and unauthorized-login kill-switch.
