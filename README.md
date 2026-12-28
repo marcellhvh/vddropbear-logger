@@ -100,7 +100,7 @@ webroot/index.html       ──► APatch / KernelSU WebUI
 ## Credits
 
 - **AI Collaborator / Contributor:** **Google Gemini (Antigravity)** (see AI Disclosure at the top of this README).
-- **Companion Module:** Built as a companion for **`vd-dropbear`** by **VD171** — [XDA Forums Thread](https://xdaforums.com/t/VD-Dropbear.4808524/) · Telegram Channel: [@Priv8_VD](https://t.me/Priv8_VD) · Contact: [@VD_Priv8](https://t.me/VD_Priv8).
+- **Companion Module:** Built as a companion for **[`VD171/VD-dropbear`](https://github.com/VD171/VD-dropbear)** by **VD171** — [GitHub](https://github.com/VD171/VD-dropbear) · [XDA Forums Thread](https://xdaforums.com/t/VD-Dropbear.4808524/) · Telegram Channel: [@Priv8_VD](https://t.me/Priv8_VD) · Contact: [@VD_Priv8](https://t.me/VD_Priv8).
 
 ## License
 
