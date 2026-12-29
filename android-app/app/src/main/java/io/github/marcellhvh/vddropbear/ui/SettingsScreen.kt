@@ -28,16 +28,25 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,13 +69,14 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     state: MainUiState,
     vm: MainViewModel
 ) {
     val c = LocalVdColors.current
+    val isM3 = state.themeMode == ThemeMode.MATERIAL_YOU
     val s = state.settings
     val ss = state.settingsStatus
 
@@ -80,33 +90,47 @@ fun SettingsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.bg)
-            .statusBarsPadding()
+            .background(if (isM3) MaterialTheme.colorScheme.surface else c.bg)
+            .let { if (isM3) it else it.statusBarsPadding() }
             .navigationBarsPadding()
     ) {
-        Surface(color = c.card, modifier = Modifier.fillMaxWidth()) {
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+        if (isM3) {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                ),
+                navigationIcon = {
                     IconButton(onClick = { vm.setShowingSettings(false) }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onSurface
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                title = { Text("Settings", fontWeight = FontWeight.SemiBold) }
+            )
+        } else {
+            Surface(color = c.card, modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = { vm.setShowingSettings(false) }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Back",
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Text(
+                            text = "Settings",
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
-                    Text(
-                        text = "Settings",
-                        color = MaterialTheme.colorScheme.onSurface,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
                 }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
             }
         }
 
@@ -118,39 +142,28 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Appearance
-            SectionCard("APPEARANCE") {
+            SectionCard("APPEARANCE", isM3 = isM3) {
                 Text(
-                    "Choose between the classic Cyber Dark layout or Material You dynamic colors.",
+                    "Switch between the bordered Cyber Dark console look and native Material 3 tonal UI.",
                     color = c.textDim,
                     fontSize = 12.sp
                 )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ThemeMode.entries.forEach { mode ->
-                        val sel = state.themeMode == mode
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (sel) c.accent.copy(alpha = 0.16f) else c.chipBg)
-                                .border(1.dp, if (sel) c.accent.copy(alpha = 0.55f) else c.border, RoundedCornerShape(10.dp))
-                                .clickable { vm.setThemeMode(mode) }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
+                Spacer(Modifier.height(10.dp))
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    ThemeMode.entries.forEachIndexed { idx, mode ->
+                        SegmentedButton(
+                            shape = SegmentedButtonDefaults.itemShape(index = idx, count = ThemeMode.entries.size),
+                            selected = state.themeMode == mode,
+                            onClick = { vm.setThemeMode(mode) }
                         ) {
-                            Text(
-                                text = mode.label,
-                                color = if (sel) c.accent else MaterialTheme.colorScheme.onSurface,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Text(mode.label, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
             }
 
             // Caching & Sync
-            SectionCard("LOG CACHING & BACKGROUND SYNC") {
+            SectionCard("LOG CACHING & BACKGROUND SYNC", isM3 = isM3) {
                 ToggleRow(
                     title = "Stats & Summary Caching",
                     desc = "Store aggregated stats for instant app loads.",
@@ -212,7 +225,8 @@ fun SettingsScreen(
             SectionCard(
                 title = "ABUSEIPDB API",
                 badge = if (ss.abuseConfigured) "Configured (••••${ss.abuseKeyLast4})" else "Not set",
-                badgeOk = ss.abuseConfigured
+                badgeOk = ss.abuseConfigured,
+                isM3 = isM3
             ) {
                 Text(
                     "Free v2 API key (1,000 checks & reports/day), stored locally with chmod 600.",
@@ -275,7 +289,7 @@ fun SettingsScreen(
             }
 
             // Kill-Switch Whitelist
-            SectionCard("KILL-SWITCH WHITELIST") {
+            SectionCard("KILL-SWITCH WHITELIST", isM3 = isM3) {
                 Text(
                     "Exact IPs are checked first and always active. ISP / ASN matching is opt-in.",
                     color = c.textDim,
@@ -306,7 +320,7 @@ fun SettingsScreen(
                 } else {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         state.ipWhitelist.sorted().forEach { ip ->
-                            RemovableChip(ip) { vm.removeIpWhitelist(ip) }
+                            RemovableChip(ip, isM3 = isM3) { vm.removeIpWhitelist(ip) }
                         }
                     }
                 }
@@ -340,7 +354,7 @@ fun SettingsScreen(
                 } else {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         state.ispWhitelist.forEachIndexed { idx, pat ->
-                            RemovableChip(pat) { vm.removeIspWhitelist(idx) }
+                            RemovableChip(pat, isM3 = isM3) { vm.removeIspWhitelist(idx) }
                         }
                     }
                 }
@@ -350,7 +364,8 @@ fun SettingsScreen(
             SectionCard(
                 title = "BLOCKED IPS (FIREWALL)",
                 badge = "${state.blockedIps.size}",
-                badgeOk = state.blockedIps.isNotEmpty()
+                badgeOk = state.blockedIps.isNotEmpty(),
+                isM3 = isM3
             ) {
                 Text(
                     "Persistent iptables/ip6tables DROP rules restored automatically on reboot.",
@@ -363,7 +378,7 @@ fun SettingsScreen(
                 } else {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         state.blockedIps.sorted().forEach { ip ->
-                            RemovableChip(ip) { vm.toggleBlockIp(ip) }
+                            RemovableChip(ip, isM3 = isM3) { vm.toggleBlockIp(ip) }
                         }
                     }
                 }
@@ -388,7 +403,7 @@ fun SettingsScreen(
             }
 
             // Cache status
-            SectionCard("CACHE STATUS") {
+            SectionCard("CACHE STATUS", isM3 = isM3) {
                 val curStr = if (ss.fastLogBytes > 0) {
                     "${formatBytes(ss.fastLogBytes)} • Line %,d".format(ss.fastCursorLine)
                 } else "Not built"
@@ -427,28 +442,22 @@ private fun SectionCard(
     title: String,
     badge: String? = null,
     badgeOk: Boolean = false,
+    isM3: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val c = LocalVdColors.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(c.card)
-            .border(1.dp, c.border, RoundedCornerShape(16.dp))
-            .padding(14.dp)
-    ) {
+    val inner: @Composable () -> Unit = {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = title,
-                color = c.textDim,
-                fontSize = 10.5.sp,
+                text = if (isM3) title.lowercase().replaceFirstChar { it.uppercase() } else title,
+                color = if (isM3) MaterialTheme.colorScheme.primary else c.textDim,
+                fontSize = if (isM3) 12.sp else 10.5.sp,
                 fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.8.sp
+                letterSpacing = if (isM3) 0.2.sp else 0.8.sp
             )
             if (badge != null) {
                 val col = if (badgeOk) c.green else c.textDim
@@ -456,8 +465,7 @@ private fun SectionCard(
                     modifier = Modifier
                         .clip(RoundedCornerShape(99.dp))
                         .background(col.copy(alpha = 0.14f))
-                        .border(1.dp, col.copy(alpha = 0.45f), RoundedCornerShape(99.dp))
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .padding(horizontal = 9.dp, vertical = 3.dp)
                 ) {
                     Text(badge, color = col, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
@@ -465,6 +473,25 @@ private fun SectionCard(
         }
         Spacer(Modifier.height(8.dp))
         content()
+    }
+
+    if (isM3) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) { inner() }
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(c.card)
+                .border(1.dp, c.border, RoundedCornerShape(16.dp))
+                .padding(14.dp)
+        ) { inner() }
     }
 }
 
@@ -498,31 +525,41 @@ private fun ToggleRow(
 }
 
 @Composable
-private fun RemovableChip(text: String, onRemove: () -> Unit) {
+private fun RemovableChip(text: String, isM3: Boolean = false, onRemove: () -> Unit) {
     val c = LocalVdColors.current
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(99.dp))
-            .background(c.chipBg)
-            .border(1.dp, c.chipBorder, RoundedCornerShape(99.dp))
-            .padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = text,
-            color = MaterialTheme.colorScheme.onSurface,
-            fontSize = 11.5.sp,
-            fontFamily = FontFamily.Monospace
+    if (isM3) {
+        InputChip(
+            selected = false,
+            onClick = onRemove,
+            label = { Text(text, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace) },
+            trailingIcon = { Icon(Icons.Rounded.Close, contentDescription = "Remove", modifier = Modifier.size(14.dp)) },
+            shape = RoundedCornerShape(50)
         )
-        Spacer(Modifier.width(4.dp))
-        Icon(
-            imageVector = Icons.Rounded.Close,
-            contentDescription = "Remove",
-            tint = c.textDim,
+    } else {
+        Row(
             modifier = Modifier
-                .size(14.dp)
-                .clickable(onClick = onRemove)
-        )
+                .clip(RoundedCornerShape(99.dp))
+                .background(c.chipBg)
+                .border(1.dp, c.chipBorder, RoundedCornerShape(99.dp))
+                .padding(start = 10.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = text,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 11.5.sp,
+                fontFamily = FontFamily.Monospace
+            )
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = "Remove",
+                tint = c.textDim,
+                modifier = Modifier
+                    .size(14.dp)
+                    .clickable(onClick = onRemove)
+            )
+        }
     }
 }
 

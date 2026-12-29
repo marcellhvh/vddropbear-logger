@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">VD Dropbear</string>
+    <string name="widget_desc">Live Dropbear SSH honeypot counters and kill-switch status.</string>
 </resources>

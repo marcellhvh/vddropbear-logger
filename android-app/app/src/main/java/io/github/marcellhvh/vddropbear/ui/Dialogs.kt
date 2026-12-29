@@ -288,7 +288,10 @@ fun AbuseModalDialog(
                         }
                         AbuseCell(
                             "ISP / DOMAIN",
-                            listOfNotNull(d.isp.ifBlank { null }, d.domain.takeIf { it.isNotBlank() }?.let { "($it)" }).joinToString(" ").ifBlank { "Unknown" },
+                            listOfNotNull(
+                                d.isp.takeIf { it.isNotBlank() && it != "null" },
+                                d.domain.takeIf { it.isNotBlank() && it != "null" }?.let { "($it)" }
+                            ).joinToString(" ").ifBlank { "Unknown" },
                             Modifier.fillMaxWidth()
                         )
 

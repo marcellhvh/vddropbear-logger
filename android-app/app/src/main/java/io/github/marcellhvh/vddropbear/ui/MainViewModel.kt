@@ -18,6 +18,7 @@ import io.github.marcellhvh.vddropbear.data.MainUiState
 import io.github.marcellhvh.vddropbear.data.RootRepository
 import io.github.marcellhvh.vddropbear.data.StatsSnapshot
 import io.github.marcellhvh.vddropbear.data.ThemeMode
+import io.github.marcellhvh.vddropbear.widget.DropbearStatsWidget
 import io.github.marcellhvh.vddropbear.data.canonIp
 import io.github.marcellhvh.vddropbear.data.isPrivateIp
 import io.github.marcellhvh.vddropbear.data.isValidIp
@@ -216,6 +217,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             lastStatsMeta = lastAuthMeta
             _state.update { it.copy(stats = snap, errorMessage = null) }
+            DropbearStatsWidget.saveAndPush(
+                context = getApplication(),
+                healthy = poll.dropbearRunning && poll.watcherRunning,
+                armed = poll.ksArmed,
+                conns = snap.totalConns,
+                ips = snap.uniqueIps,
+                fails = snap.totalFails,
+                logins = snap.totalLogins
+            )
             recomputeFiltered()
         } finally {
             isPolling = false
@@ -646,6 +656,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch {
                 if (repo.disarmKillSwitch()) {
                     _state.update { it.copy(ksArmed = false, pendingShutdown = null) }
+                    val cur = _state.value
+                    DropbearStatsWidget.saveAndPush(
+                        getApplication(), cur.dropbearRunning && cur.watcherRunning, false,
+                        cur.stats.totalConns, cur.stats.uniqueIps, cur.stats.totalFails, cur.stats.totalLogins
+                    )
                     toast("Kill-switch disarmed")
                 } else {
                     toast("Failed to disarm kill-switch")
@@ -667,6 +682,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val base = repo.armKillSwitch(delaySec)
             if (base != null) {
                 _state.update { it.copy(ksArmed = true, ksBaseline = base) }
+                val cur = _state.value
+                DropbearStatsWidget.saveAndPush(
+                    getApplication(), cur.dropbearRunning && cur.watcherRunning, true,
+                    cur.stats.totalConns, cur.stats.uniqueIps, cur.stats.totalFails, cur.stats.totalLogins
+                )
                 toast("Kill-switch armed (baseline: $base)")
             } else {
                 toast("Failed to arm kill-switch")

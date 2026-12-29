@@ -10,6 +10,9 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +29,7 @@ import io.github.marcellhvh.vddropbear.ui.AbuseModalDialog
 import io.github.marcellhvh.vddropbear.ui.ArmConfirmDialog
 import io.github.marcellhvh.vddropbear.ui.ClearLogsDialog
 import io.github.marcellhvh.vddropbear.ui.DashboardScreen
+import io.github.marcellhvh.vddropbear.ui.LocalVdColors
 import io.github.marcellhvh.vddropbear.ui.MainViewModel
 import io.github.marcellhvh.vddropbear.ui.RootDeniedScreen
 import io.github.marcellhvh.vddropbear.ui.SafetyWarningDialog
@@ -89,8 +93,17 @@ class MainActivity : ComponentActivity() {
                         hostState = snackbarHostState,
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
-                            .padding(bottom = 20.dp)
-                    )
+                            .padding(bottom = 24.dp, start = 14.dp, end = 14.dp)
+                    ) { data ->
+                        val vc = LocalVdColors.current
+                        Snackbar(
+                            snackbarData = data,
+                            containerColor = vc.cardAlt,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            actionColor = vc.accent,
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                    }
                 }
 
                 if (state.showSafetyWarning) {

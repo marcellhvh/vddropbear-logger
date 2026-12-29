@@ -477,15 +477,16 @@ class RootRepository(context: Context) {
             val ip = canonIp(p[0])
             if (!isValidIp(ip)) continue
             val sc = p[1].toIntOrNull() ?: continue
+            fun cleanNull(s: String?): String = if (s.isNullOrBlank() || s == "null") "" else s
             map[ip] = AbuseInfo(
                 score = sc.coerceIn(0, 100),
                 totalReports = p[2].toIntOrNull() ?: 0,
                 distinctUsers = p[3].toIntOrNull() ?: 0,
-                lastReportedAt = p[4].ifBlank { null },
+                lastReportedAt = cleanNull(p[4]).ifBlank { null },
                 isWhitelisted = p[5] == "1",
-                usageType = p[6],
-                isp = p[7],
-                domain = p[8],
+                usageType = cleanNull(p[6]),
+                isp = cleanNull(p[7]),
+                domain = cleanNull(p[8]),
                 checkedAt = p.getOrNull(9)?.toLongOrNull() ?: 0L
             )
         }
@@ -562,15 +563,17 @@ class RootRepository(context: Context) {
                 return@withContext Result.failure(IllegalStateException(msg))
             }
             val data = JSONObject(body).getJSONObject("data")
+            fun optClean(k: String): String =
+                if (data.isNull(k)) "" else data.optString(k, "").let { if (it == "null") "" else it }
             val info = AbuseInfo(
                 score = data.optInt("abuseConfidenceScore", 0).coerceIn(0, 100),
                 totalReports = data.optInt("totalReports", 0),
                 distinctUsers = data.optInt("numDistinctUsers", 0),
-                lastReportedAt = if (data.isNull("lastReportedAt")) null else data.optString("lastReportedAt").ifBlank { null },
+                lastReportedAt = optClean("lastReportedAt").ifBlank { null },
                 isWhitelisted = data.optBoolean("isWhitelisted", false),
-                usageType = data.optString("usageType", ""),
-                isp = data.optString("isp", ""),
-                domain = data.optString("domain", ""),
+                usageType = optClean("usageType"),
+                isp = optClean("isp"),
+                domain = optClean("domain"),
                 checkedAt = System.currentTimeMillis() / 1000L
             )
             saveAbuseCacheEntry(cleanIp, info)
