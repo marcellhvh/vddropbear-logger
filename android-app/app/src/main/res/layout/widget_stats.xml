@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Compact 1-row (4x1) widget layout -->
+<!-- Compact 1-row (3x1 / 4x1) widget layout with uniform auto-sizing -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/wRoot"
     android:layout_width="match_parent"
@@ -7,8 +7,8 @@
     android:background="@drawable/widget_bg"
     android:gravity="center_vertical"
     android:orientation="vertical"
-    android:paddingHorizontal="14dp"
-    android:paddingVertical="8dp">
+    android:paddingHorizontal="12dp"
+    android:paddingVertical="6dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -22,26 +22,29 @@
             android:layout_height="wrap_content"
             android:text="●"
             android:textColor="#34D399"
-            android:textSize="11sp" />
+            android:textSize="10sp" />
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="5dp"
             android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="Dropbear"
             android:textColor="#E8EEF7"
-            android:textSize="13sp"
+            android:textSize="12.5sp"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/wArm"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
+            android:layout_marginEnd="6dp"
+            android:maxLines="1"
             android:text="DISARMED"
             android:textColor="#34D399"
-            android:textSize="10sp"
+            android:textSize="9.5sp"
             android:textStyle="bold" />
 
         <TextView
@@ -50,19 +53,19 @@
             android:layout_height="wrap_content"
             android:layout_marginEnd="6dp"
             android:fontFamily="monospace"
+            android:maxLines="1"
             android:text="--:--"
             android:textColor="#94A3B8"
-            android:textSize="10.5sp" />
+            android:textSize="9.5sp" />
 
         <TextView
             android:id="@+id/wRefresh"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingHorizontal="6dp"
-            android:paddingVertical="1dp"
+            android:paddingHorizontal="4dp"
             android:text="↻"
             android:textColor="#38BDF8"
-            android:textSize="16sp"
+            android:textSize="15sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -70,81 +73,102 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:gravity="center_vertical"
+        android:gravity="top"
         android:orientation="horizontal">
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
             <TextView
                 android:id="@+id/wConns"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="22dp"
+                android:autoSizeMaxTextSize="17sp"
+                android:autoSizeMinTextSize="10sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center_vertical"
                 android:maxLines="1"
                 android:text="0"
                 android:textColor="#38BDF8"
-                android:textSize="17sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:maxLines="1"
                 android:text="CONNS"
                 android:textColor="#94A3B8"
-                android:textSize="9sp"
+                android:textSize="8.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
             <TextView
                 android:id="@+id/wIps"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="22dp"
+                android:autoSizeMaxTextSize="17sp"
+                android:autoSizeMinTextSize="10sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center_vertical"
                 android:maxLines="1"
                 android:text="0"
                 android:textColor="#A78BFA"
-                android:textSize="17sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="UNIQUE IPs"
+                android:maxLines="1"
+                android:text="IPs"
                 android:textColor="#94A3B8"
-                android:textSize="9sp"
+                android:textSize="8.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
             <TextView
                 android:id="@+id/wFails"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="22dp"
+                android:autoSizeMaxTextSize="17sp"
+                android:autoSizeMinTextSize="10sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center_vertical"
                 android:maxLines="1"
                 android:text="0"
                 android:textColor="#FB7185"
-                android:textSize="17sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:maxLines="1"
                 android:text="PROBES"
                 android:textColor="#94A3B8"
-                android:textSize="9sp"
+                android:textSize="8.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -156,20 +180,26 @@
 
             <TextView
                 android:id="@+id/wLogins"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="22dp"
+                android:autoSizeMaxTextSize="17sp"
+                android:autoSizeMinTextSize="10sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:gravity="center_vertical"
                 android:maxLines="1"
                 android:text="0"
                 android:textColor="#34D399"
-                android:textSize="17sp"
+                android:textSize="16sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:maxLines="1"
                 android:text="LOGINS"
                 android:textColor="#94A3B8"
-                android:textSize="9sp"
+                android:textSize="8.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>

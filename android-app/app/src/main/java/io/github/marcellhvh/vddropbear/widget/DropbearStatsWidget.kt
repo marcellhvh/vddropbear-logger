@@ -65,14 +65,24 @@ class DropbearStatsWidget : AppWidgetProvider() {
             val time = p.getString("time", "--:--") ?: "--:--"
 
             val opts = mgr.getAppWidgetOptions(widgetId)
+            val minWidthDp = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0) ?: 0
             val minHeightDp = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
-            val layoutId = if (minHeightDp >= 105) R.layout.widget_stats_tall else R.layout.widget_stats
+            val isTall = minHeightDp >= 105
+            val isMicro = !isTall && minWidthDp in 1..229
+            val layoutId = when {
+                isTall -> R.layout.widget_stats_tall
+                isMicro -> R.layout.widget_stats_micro
+                else -> R.layout.widget_stats
+            }
             val views = RemoteViews(context.packageName, layoutId)
-            views.setTextViewText(R.id.wDot, "●")
-            views.setTextColor(R.id.wDot, Color.parseColor(if (healthy) "#34D399" else "#FB7185"))
-            views.setTextViewText(R.id.wArm, if (armed) "ARMED" else "DISARMED")
-            views.setTextColor(R.id.wArm, Color.parseColor(if (armed) "#FB7185" else "#34D399"))
-            views.setTextViewText(R.id.wTime, time)
+            if (!isMicro) {
+                views.setTextViewText(R.id.wDot, "●")
+                views.setTextColor(R.id.wDot, Color.parseColor(if (healthy) "#34D399" else "#FB7185"))
+                views.setTextViewText(R.id.wArm, if (armed) "ARMED" else "DISARMED")
+                views.setTextColor(R.id.wArm, Color.parseColor(if (armed) "#FB7185" else "#34D399"))
+                views.setTextViewText(R.id.wTime, time)
+                views.setViewVisibility(R.id.wTime, if (minWidthDp in 1..255) android.view.View.GONE else android.view.View.VISIBLE)
+            }
             views.setTextViewText(R.id.wConns, formatCompact(conns))
             views.setTextViewText(R.id.wIps, formatCompact(ips))
             views.setTextViewText(R.id.wFails, formatCompact(fails))
@@ -87,14 +97,16 @@ class DropbearStatsWidget : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.wRoot, openPi)
 
-            val refreshIntent = Intent(context, DropbearStatsWidget::class.java).apply {
-                action = ACTION_REFRESH
+            if (!isMicro) {
+                val refreshIntent = Intent(context, DropbearStatsWidget::class.java).apply {
+                    action = ACTION_REFRESH
+                }
+                val refreshPi = PendingIntent.getBroadcast(
+                    context, 1, refreshIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                views.setOnClickPendingIntent(R.id.wRefresh, refreshPi)
             }
-            val refreshPi = PendingIntent.getBroadcast(
-                context, 1, refreshIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            views.setOnClickPendingIntent(R.id.wRefresh, refreshPi)
 
             mgr.updateAppWidget(widgetId, views)
         }
