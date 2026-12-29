@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.os.Bundle
 import android.widget.RemoteViews
 import com.topjohnwu.superuser.Shell
 import io.github.marcellhvh.vddropbear.MainActivity
@@ -63,7 +64,10 @@ class DropbearStatsWidget : AppWidgetProvider() {
             val logins = p.getLong("logins", 0L)
             val time = p.getString("time", "--:--") ?: "--:--"
 
-            val views = RemoteViews(context.packageName, R.layout.widget_stats)
+            val opts = mgr.getAppWidgetOptions(widgetId)
+            val minHeightDp = opts?.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) ?: 0
+            val layoutId = if (minHeightDp >= 105) R.layout.widget_stats_tall else R.layout.widget_stats
+            val views = RemoteViews(context.packageName, layoutId)
             views.setTextViewText(R.id.wDot, "●")
             views.setTextColor(R.id.wDot, Color.parseColor(if (healthy) "#34D399" else "#FB7185"))
             views.setTextViewText(R.id.wArm, if (armed) "ARMED" else "DISARMED")
@@ -101,6 +105,15 @@ class DropbearStatsWidget : AppWidgetProvider() {
             render(context, mgr, id)
         }
         refreshFromRoot(context)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        mgr: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle
+    ) {
+        render(context, mgr, appWidgetId)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
