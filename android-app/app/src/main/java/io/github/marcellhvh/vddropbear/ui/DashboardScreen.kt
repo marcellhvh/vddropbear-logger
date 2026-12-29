@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -195,9 +196,13 @@ private fun M3TopBar(state: MainUiState, vm: MainViewModel) {
     val healthy = state.dropbearRunning && state.watcherRunning
 
     TopAppBar(
+        windowInsets = WindowInsets(0, 0, 0, 0),
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = scheme.surfaceContainer
         ),
+        modifier = Modifier
+            .background(scheme.surfaceContainer)
+            .statusBarsPadding(),
         title = {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -576,31 +581,41 @@ private fun M3IpControls(state: MainUiState, vm: MainViewModel) {
             ),
             modifier = Modifier.fillMaxWidth()
         )
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                IpFilter.entries.forEach { flt ->
-                    val sel = state.filter == flt
-                    FilterChip(
-                        selected = sel,
-                        onClick = { vm.setFilter(flt) },
-                        label = { Text(flt.label) },
-                        leadingIcon = if (sel) {
-                            { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                        } else null,
-                        shape = RoundedCornerShape(50)
-                    )
-                }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IpFilter.entries.forEach { flt ->
+                val sel = state.filter == flt
+                FilterChip(
+                    selected = sel,
+                    onClick = { vm.setFilter(flt) },
+                    label = { Text(flt.label, maxLines = 1) },
+                    leadingIcon = if (sel) {
+                        { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                    } else null,
+                    shape = RoundedCornerShape(50)
+                )
             }
-            Spacer(Modifier.width(6.dp))
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "${state.filteredIps.size} shown",
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp)
+            )
             Box {
                 AssistChip(
                     onClick = { sortMenu = true },
-                    label = { Text(state.sort.label, maxLines = 1) },
+                    label = { Text("Sort: ${state.sort.label}", maxLines = 1, fontSize = 12.sp) },
                     shape = RoundedCornerShape(50)
                 )
                 DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
@@ -774,12 +789,16 @@ private fun M3IpCard(
             )
 
             if (!priv) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     val abuseLabel = if (abuse != null) "Abuse ${abuse.score}%" else "AbuseDB"
                     AssistChip(
                         onClick = onAbuseClick,
                         label = { Text(abuseLabel, fontSize = 11.5.sp) },
                         shape = RoundedCornerShape(50),
+                        modifier = Modifier.height(34.dp),
                         colors = if (abuse != null && abuse.score >= 50) {
                             AssistChipDefaults.assistChipColors(
                                 containerColor = scheme.errorContainer,
@@ -791,7 +810,7 @@ private fun M3IpCard(
                         onClick = onBlockClick,
                         shape = RoundedCornerShape(50),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                        modifier = Modifier.height(32.dp),
+                        modifier = Modifier.height(34.dp),
                         colors = if (isBlocked) ButtonDefaults.filledTonalButtonColors(
                             containerColor = scheme.error,
                             contentColor = scheme.onError
@@ -803,7 +822,7 @@ private fun M3IpCard(
                         onClick = onWhitelistClick,
                         shape = RoundedCornerShape(50),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                        modifier = Modifier.height(32.dp)
+                        modifier = Modifier.height(34.dp)
                     ) {
                         Text(if (isWhitelisted) "Whitelisted" else "Whitelist", fontSize = 11.5.sp)
                     }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -91,14 +92,17 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(if (isM3) MaterialTheme.colorScheme.surface else c.bg)
-            .let { if (isM3) it else it.statusBarsPadding() }
             .navigationBarsPadding()
     ) {
         if (isM3) {
             TopAppBar(
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer
                 ),
+                modifier = Modifier
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .statusBarsPadding(),
                 navigationIcon = {
                     IconButton(onClick = { vm.setShowingSettings(false) }) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
@@ -108,11 +112,12 @@ fun SettingsScreen(
             )
         } else {
             Surface(color = c.card, modifier = Modifier.fillMaxWidth()) {
-                Column {
+                Column(modifier = Modifier.statusBarsPadding()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                            .height(64.dp)
+                            .padding(horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(onClick = { vm.setShowingSettings(false) }) {
@@ -122,10 +127,11 @@ fun SettingsScreen(
                                 tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
+                        Spacer(Modifier.width(4.dp))
                         Text(
                             text = "Settings",
                             color = MaterialTheme.colorScheme.onSurface,
-                            fontSize = 18.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -142,7 +148,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Appearance
-            SectionCard("APPEARANCE", isM3 = isM3) {
+            SectionCard(if (isM3) "Appearance" else "APPEARANCE", isM3 = isM3) {
                 Text(
                     "Switch between the bordered Cyber Dark console look and native Material 3 tonal UI.",
                     color = c.textDim,
@@ -163,7 +169,7 @@ fun SettingsScreen(
             }
 
             // Caching & Sync
-            SectionCard("LOG CACHING & BACKGROUND SYNC", isM3 = isM3) {
+            SectionCard(if (isM3) "Log Caching & Background Sync" else "LOG CACHING & BACKGROUND SYNC", isM3 = isM3) {
                 ToggleRow(
                     title = "Stats & Summary Caching",
                     desc = "Store aggregated stats for instant app loads.",
@@ -223,7 +229,7 @@ fun SettingsScreen(
 
             // AbuseIPDB
             SectionCard(
-                title = "ABUSEIPDB API",
+                title = if (isM3) "AbuseIPDB API" else "ABUSEIPDB API",
                 badge = if (ss.abuseConfigured) "Configured (••••${ss.abuseKeyLast4})" else "Not set",
                 badgeOk = ss.abuseConfigured,
                 isM3 = isM3
@@ -289,7 +295,7 @@ fun SettingsScreen(
             }
 
             // Kill-Switch Whitelist
-            SectionCard("KILL-SWITCH WHITELIST", isM3 = isM3) {
+            SectionCard(if (isM3) "Kill-Switch Whitelist" else "KILL-SWITCH WHITELIST", isM3 = isM3) {
                 Text(
                     "Exact IPs are checked first and always active. ISP / ASN matching is opt-in.",
                     color = c.textDim,
@@ -362,7 +368,7 @@ fun SettingsScreen(
 
             // Blocked IPs
             SectionCard(
-                title = "BLOCKED IPS (FIREWALL)",
+                title = if (isM3) "Blocked IPs (Firewall)" else "BLOCKED IPS (FIREWALL)",
                 badge = "${state.blockedIps.size}",
                 badgeOk = state.blockedIps.isNotEmpty(),
                 isM3 = isM3
@@ -403,7 +409,7 @@ fun SettingsScreen(
             }
 
             // Cache status
-            SectionCard("CACHE STATUS", isM3 = isM3) {
+            SectionCard(if (isM3) "Cache Status" else "CACHE STATUS", isM3 = isM3) {
                 val curStr = if (ss.fastLogBytes > 0) {
                     "${formatBytes(ss.fastLogBytes)} • Line %,d".format(ss.fastCursorLine)
                 } else "Not built"
@@ -453,7 +459,7 @@ private fun SectionCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (isM3) title.lowercase().replaceFirstChar { it.uppercase() } else title,
+                text = title,
                 color = if (isM3) MaterialTheme.colorScheme.primary else c.textDim,
                 fontSize = if (isM3) 12.sp else 10.5.sp,
                 fontWeight = FontWeight.ExtraBold,
