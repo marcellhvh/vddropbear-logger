@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,6 +46,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -221,7 +223,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(6.dp))
                 ToggleRow(
                     title = "Limit to Top 150 IPs",
-                    desc = "Off shows every cached IP smoothly in native LazyColumn.",
+                    desc = "Off browses every cached IP in pages of 20.",
                     checked = s.top150Only,
                     onChecked = { v -> vm.updateSettings { it.copy(top150Only = v) } }
                 )
@@ -526,7 +528,20 @@ private fun ToggleRow(
             Text(text = desc, color = c.textDim, fontSize = 11.5.sp)
         }
         Spacer(Modifier.width(8.dp))
-        Switch(checked = checked, onCheckedChange = onChecked, enabled = enabled)
+        Switch(
+            checked = checked,
+            onCheckedChange = onChecked,
+            enabled = enabled,
+            thumbContent = if (checked) {
+                {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                    )
+                }
+            } else null
+        )
     }
 }
 

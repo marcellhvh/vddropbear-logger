@@ -155,6 +155,9 @@ data class MainUiState(
     val logBytes: Long = 0L,
     val stats: StatsSnapshot = StatsSnapshot(),
     val filteredIps: List<IpEntry> = emptyList(),
+    val pagedIps: List<IpEntry> = emptyList(),
+    val currentPage: Int = 1,
+    val totalPages: Int = 1,
     val geoMap: Map<String, GeoInfo> = emptyMap(),
     val abuseMap: Map<String, AbuseInfo> = emptyMap(),
     val feedLines: List<String> = emptyList(),
@@ -249,3 +252,13 @@ fun formatCompact(n: Long): String {
         else -> "%,d".format(n)
     }
 }
+
+fun formatBadgeCount(n: Long): String {
+    return when {
+        n >= 1_000_000 -> String.format("%.1fM", n / 1_000_000.0)
+        n >= 1_000 -> String.format("%.1fK", n / 1_000.0)
+        else -> n.toString()
+    }
+}
+
+const val IPS_PER_PAGE = 20

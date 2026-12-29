@@ -1,6 +1,12 @@
 package io.github.marcellhvh.vddropbear.ui
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,14 +32,19 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
@@ -63,8 +75,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
@@ -83,9 +93,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -101,6 +115,7 @@ import io.github.marcellhvh.vddropbear.data.MainTab
 import io.github.marcellhvh.vddropbear.data.MainUiState
 import io.github.marcellhvh.vddropbear.data.PendingShutdown
 import io.github.marcellhvh.vddropbear.data.ThemeMode
+import io.github.marcellhvh.vddropbear.data.formatBadgeCount
 import io.github.marcellhvh.vddropbear.data.formatBytes
 import io.github.marcellhvh.vddropbear.data.formatCompact
 import io.github.marcellhvh.vddropbear.data.isPrivateIp
@@ -114,7 +129,7 @@ fun DashboardScreen(
 ) {
     val c = LocalVdColors.current
     val isM3 = state.themeMode == ThemeMode.MATERIAL_YOU
-    val maxScore = remember(state.filteredIps, state.stats.items) {
+    val maxScore = remember(state.stats.items) {
         maxOf(1L, state.stats.items.maxOfOrNull { it.score } ?: 1L)
     }
 
@@ -122,9 +137,7 @@ fun DashboardScreen(
         val scheme = MaterialTheme.colorScheme
         Scaffold(
             containerColor = scheme.surface,
-            topBar = {
-                M3TopBar(state = state, vm = vm)
-            },
+            topBar = { M3TopBar(state = state, vm = vm) },
             bottomBar = {
                 NavigationBar(containerColor = scheme.surfaceContainer) {
                     MainTab.entries.forEach { tab ->
@@ -134,9 +147,9 @@ fun DashboardScreen(
                             MainTab.LOGINS -> Icons.Rounded.Security
                         }
                         val badgeTxt = when (tab) {
-                            MainTab.IPS -> formatCompact(state.stats.uniqueIps)
-                            MainTab.FEED -> "${state.feedLines.size}"
-                            MainTab.LOGINS -> "${state.offendingLines.size}"
+                            MainTab.IPS -> formatBadgeCount(state.stats.uniqueIps)
+                            MainTab.FEED -> state.feedLines.size.toString()
+                            MainTab.LOGINS -> state.offendingLines.size.toString()
                         }
                         NavigationBarItem(
                             selected = state.tab == tab,
@@ -145,7 +158,7 @@ fun DashboardScreen(
                                 BadgedBox(
                                     badge = {
                                         if (badgeTxt != "0") {
-                                            Badge { Text(badgeTxt, fontSize = 9.sp) }
+                                            Badge { Text(badgeTxt, fontSize = 9.sp, maxLines = 1) }
                                         }
                                     }
                                 ) {
@@ -169,21 +182,42 @@ fun DashboardScreen(
             )
         }
     } else {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(c.bg)
-                .statusBarsPadding()
-                .navigationBarsPadding()
         ) {
-            CyberTopHeaderBar(state = state, vm = vm)
-            DashboardBody(
-                state = state,
-                vm = vm,
-                maxScore = maxScore,
-                isM3 = false,
-                modifier = Modifier.weight(1f)
-            )
+            // Exact WebUI top radial glows (cyan top-center + violet top-right)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x1C38BDF8), Color.Transparent),
+                        center = Offset(size.width * 0.5f, 0f),
+                        radius = size.width * 0.95f
+                    )
+                )
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x14A78BFA), Color.Transparent),
+                        center = Offset(size.width * 0.95f, size.height * 0.05f),
+                        radius = size.width * 0.65f
+                    )
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding()
+            ) {
+                CyberTopHeaderBar(state = state, vm = vm)
+                DashboardBody(
+                    state = state,
+                    vm = vm,
+                    maxScore = maxScore,
+                    isM3 = false,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
@@ -197,15 +231,16 @@ private fun M3TopBar(state: MainUiState, vm: MainViewModel) {
 
     TopAppBar(
         windowInsets = WindowInsets(0, 0, 0, 0),
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = scheme.surfaceContainer
-        ),
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = scheme.surfaceContainer),
         modifier = Modifier
             .background(scheme.surfaceContainer)
             .statusBarsPadding(),
         title = {
             Column {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
                     Box(
                         modifier = Modifier
                             .size(8.dp)
@@ -270,13 +305,22 @@ private fun DashboardBody(
     modifier: Modifier
 ) {
     val c = LocalVdColors.current
+    val listState = rememberLazyListState()
+
+    // Scroll cleanly to top of list when flipping pages
+    LaunchedEffect(state.currentPage) {
+        if (listState.firstVisibleItemIndex > 2) {
+            listState.animateScrollToItem(2)
+        }
+    }
+
     Column(modifier = modifier) {
         if (state.isBuildingCache) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(if (isM3) MaterialTheme.colorScheme.surfaceContainerHigh else c.card)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -307,10 +351,7 @@ private fun DashboardBody(
         }
 
         state.pendingShutdown?.let { pend ->
-            PendingShutdownBanner(
-                pending = pend,
-                onCancel = { vm.cancelPendingShutdown() }
-            )
+            PendingShutdownBanner(pending = pend, onCancel = { vm.cancelPendingShutdown() })
         }
 
         PullToRefreshBox(
@@ -328,8 +369,9 @@ private fun DashboardBody(
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 24.dp),
+                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(if (isM3) 12.dp else 10.dp)
                 ) {
                     item(key = "stats_grid") {
@@ -359,7 +401,7 @@ private fun DashboardBody(
                             }
                             if (state.errorMessage != null) {
                                 item(key = "err") { EmptyCard(state.errorMessage, isM3 = isM3, isError = true) }
-                            } else if (state.filteredIps.isEmpty()) {
+                            } else if (state.pagedIps.isEmpty()) {
                                 item(key = "empty_ips") {
                                     EmptyCard(
                                         if (state.stats.items.isEmpty()) "No SSH connection events logged yet."
@@ -368,8 +410,20 @@ private fun DashboardBody(
                                     )
                                 }
                             } else {
+                                if (state.totalPages > 1) {
+                                    item(key = "pager_top") {
+                                        PagerBar(
+                                            currentPage = state.currentPage,
+                                            totalPages = state.totalPages,
+                                            totalMatched = state.filteredIps.size,
+                                            isM3 = isM3,
+                                            onPrev = { vm.goToPage(state.currentPage - 1) },
+                                            onNext = { vm.goToPage(state.currentPage + 1) }
+                                        )
+                                    }
+                                }
                                 items(
-                                    items = state.filteredIps,
+                                    items = state.pagedIps,
                                     key = { it.ip },
                                     contentType = { "ip_card" }
                                 ) { entry ->
@@ -403,18 +457,34 @@ private fun DashboardBody(
                                         )
                                     }
                                 }
+                                if (state.totalPages > 1) {
+                                    item(key = "pager_bottom") {
+                                        PagerBar(
+                                            currentPage = state.currentPage,
+                                            totalPages = state.totalPages,
+                                            totalMatched = state.filteredIps.size,
+                                            isM3 = isM3,
+                                            onPrev = { vm.goToPage(state.currentPage - 1) },
+                                            onNext = { vm.goToPage(state.currentPage + 1) }
+                                        )
+                                    }
+                                }
                             }
                         }
 
                         MainTab.FEED -> {
                             if (state.feedLines.isEmpty()) {
                                 item(key = "empty_feed") { EmptyCard("Live auth feed is empty.", isM3 = isM3) }
-                            } else {
+                            } else if (isM3) {
                                 items(
                                     items = state.feedLines.mapIndexed { idx, line -> idx to line },
                                     key = { "f_${it.first}" }
                                 ) { (_, line) ->
-                                    RawLogCard(line = line, isM3 = isM3, isLogin = line.contains("succeeded for"))
+                                    M3RawLogCard(line = line, isLogin = line.contains("succeeded for"))
+                                }
+                            } else {
+                                item(key = "feed_container") {
+                                    CyberLogContainer(lines = state.feedLines, isOffending = false)
                                 }
                             }
                         }
@@ -424,13 +494,17 @@ private fun DashboardBody(
                                 item(key = "empty_logins") {
                                     EmptyCard("No login events recorded yet (/sdcard/vddropbear-offending-ips.log).", isM3 = isM3)
                                 }
-                            } else {
+                            } else if (isM3) {
                                 items(
                                     items = state.offendingLines.mapIndexed { idx, line -> idx to line },
                                     key = { "l_${it.first}" }
                                 ) { (_, line) ->
                                     val alert = line.contains("UNAUTHORIZED")
-                                    RawLogCard(line = line, isM3 = isM3, isLogin = !alert, isAlert = alert)
+                                    M3RawLogCard(line = line, isLogin = !alert, isAlert = alert)
+                                }
+                            } else {
+                                item(key = "logins_container") {
+                                    CyberLogContainer(lines = state.offendingLines, isOffending = true)
                                 }
                             }
                         }
@@ -441,7 +515,90 @@ private fun DashboardBody(
     }
 }
 
-/* =========================== MATERIAL 3 COMPONENTS =========================== */
+@Composable
+private fun PagerBar(
+    currentPage: Int,
+    totalPages: Int,
+    totalMatched: Int,
+    isM3: Boolean,
+    onPrev: () -> Unit,
+    onNext: () -> Unit
+) {
+    val c = LocalVdColors.current
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (isM3) {
+            FilledTonalButton(
+                onClick = onPrev,
+                enabled = currentPage > 1,
+                shape = RoundedCornerShape(50),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                modifier = Modifier.height(38.dp)
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Prev", fontSize = 12.sp)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "Page $currentPage of $totalPages",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = scheme.onSurface
+                )
+                Text(
+                    text = "%,d IPs".format(totalMatched),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant
+                )
+            }
+            FilledTonalButton(
+                onClick = onNext,
+                enabled = currentPage < totalPages,
+                shape = RoundedCornerShape(50),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                modifier = Modifier.height(38.dp)
+            ) {
+                Text("Next", fontSize = 12.sp)
+                Spacer(Modifier.width(4.dp))
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
+        } else {
+            CyberPagerButton(text = "← Prev", enabled = currentPage > 1, onClick = onPrev)
+            Text(
+                text = "Page $currentPage / $totalPages • %,d IPs".format(totalMatched),
+                color = c.textDim,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace
+            )
+            CyberPagerButton(text = "Next →", enabled = currentPage < totalPages, onClick = onNext)
+        }
+    }
+}
+
+@Composable
+private fun CyberPagerButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+    val c = LocalVdColors.current
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(c.card)
+            .border(1.dp, if (enabled) c.borderStrong else c.border, RoundedCornerShape(10.dp))
+            .alpha(if (enabled) 1f else 0.4f)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 13.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = c.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/* =========================== MATERIAL 3 (GOOGLE SPEC) =========================== */
 
 @Composable
 private fun M3StatsGrid(state: MainUiState) {
@@ -527,6 +684,7 @@ private fun M3KillSwitchCard(state: MainUiState, vm: MainViewModel) {
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Delay: ${state.ksDelay}s")
+                        Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(16.dp))
                     }
                     DropdownMenu(expanded = delayMenuOpen, onDismissRequest = { delayMenuOpen = false }) {
                         listOf(3, 5, 10, 15, 30).forEach { sec ->
@@ -572,7 +730,7 @@ private fun M3IpControls(state: MainUiState, vm: MainViewModel) {
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(50),
+            shape = RoundedCornerShape(28.dp),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = scheme.surfaceContainerHigh,
                 unfocusedContainerColor = scheme.surfaceContainerHigh,
@@ -607,7 +765,7 @@ private fun M3IpControls(state: MainUiState, vm: MainViewModel) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "${state.filteredIps.size} shown",
+                text = "%,d IPs matched".format(state.filteredIps.size),
                 style = MaterialTheme.typography.labelMedium,
                 color = scheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp)
@@ -615,7 +773,8 @@ private fun M3IpControls(state: MainUiState, vm: MainViewModel) {
             Box {
                 AssistChip(
                     onClick = { sortMenu = true },
-                    label = { Text("Sort: ${state.sort.label}", maxLines = 1, fontSize = 12.sp) },
+                    label = { Text(state.sort.label, maxLines = 1, fontSize = 12.sp) },
+                    trailingIcon = { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     shape = RoundedCornerShape(50)
                 )
                 DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
@@ -832,78 +991,165 @@ private fun M3IpCard(
     }
 }
 
-/* =========================== CYBER DARK COMPONENTS =========================== */
+@Composable
+private fun M3RawLogCard(line: String, isLogin: Boolean = false, isAlert: Boolean = false) {
+    val scheme = MaterialTheme.colorScheme
+    val c = LocalVdColors.current
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = if (isAlert) scheme.errorContainer else scheme.surfaceContainerLow)
+    ) {
+        Text(
+            text = line,
+            color = when {
+                isAlert -> scheme.onErrorContainer
+                isLogin -> c.green
+                else -> scheme.onSurface
+            },
+            fontSize = 11.sp,
+            fontFamily = FontFamily.Monospace,
+            lineHeight = 15.sp,
+            modifier = Modifier.padding(12.dp)
+        )
+    }
+}
+
+/* =========================== CYBER DARK (1:1 WEBUI PORT) =========================== */
 
 @Composable
 private fun CyberTopHeaderBar(state: MainUiState, vm: MainViewModel) {
     val c = LocalVdColors.current
     val healthy = state.dropbearRunning && state.watcherRunning
 
-    Surface(color = c.card, tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
-        Column {
-            Row(
+    val pulseTransition = rememberInfiniteTransition(label = "dotPulse")
+    val dotAlpha by pulseTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = if (healthy) 0.45f else 1f,
+        animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
+        label = "alpha"
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(c.bg)
+            .statusBarsPadding()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Exact WebUI brand-icon: 30dp, 9dp radius, cyan->violet gradient
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(c.accent.copy(alpha = 0.22f), c.purple.copy(alpha = 0.16f))
+                        )
+                    )
+                    .border(1.dp, c.accent.copy(alpha = 0.35f), RoundedCornerShape(9.dp)),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(c.accent.copy(alpha = 0.14f))
-                        .border(1.dp, c.accent.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Shield, contentDescription = null, tint = c.accent, modifier = Modifier.size(19.dp))
+                Icon(Icons.Rounded.Shield, contentDescription = null, tint = c.accent, modifier = Modifier.size(16.dp))
+            }
+
+            Spacer(Modifier.width(9.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .alpha(dotAlpha)
+                            .clip(CircleShape)
+                            .background(if (healthy) c.green else c.red)
+                    )
+                    Text("Dropbear", color = c.text, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1)
                 }
-                Spacer(Modifier.width(9.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(if (healthy) c.green else c.red))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Dropbear", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1)
+                Spacer(Modifier.height(2.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    // Exact WebUI size-pill
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(c.accent.copy(alpha = 0.14f))
+                            .border(1.dp, c.accent.copy(alpha = 0.25f), RoundedCornerShape(999.dp))
+                            .padding(horizontal = 6.dp, vertical = 1.dp)
+                    ) {
+                        Text(formatBytes(state.logBytes), color = c.accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(formatBytes(state.logBytes), color = c.accent, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
-                        Text(state.lastSyncTime, color = c.textDim, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace)
-                    }
-                }
-                val liveColor = if (state.autoRefresh) c.green else c.textDim
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(liveColor.copy(alpha = 0.12f))
-                        .border(1.dp, liveColor.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                        .clickable { vm.toggleAutoRefresh() }
-                        .padding(horizontal = 9.dp, vertical = 6.dp)
-                ) {
-                    Text(if (state.autoRefresh) "Live 4s" else "Paused", color = liveColor, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.width(4.dp))
-                IconButton(onClick = { vm.manualRefresh() }, modifier = Modifier.size(34.dp)) {
-                    if (state.isRefreshing) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = c.accent)
-                    } else {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Refresh", tint = c.accent, modifier = Modifier.size(20.dp))
-                    }
-                }
-                IconButton(onClick = { vm.setShowingSettings(true) }, modifier = Modifier.size(34.dp)) {
-                    Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(19.dp))
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(c.red.copy(alpha = 0.10f))
-                        .border(1.dp, c.red.copy(alpha = 0.40f), RoundedCornerShape(9.dp))
-                        .clickable { vm.requestClearLogs() }
-                        .padding(horizontal = 8.dp, vertical = 6.dp)
-                ) {
-                    Text("Clear", color = c.red, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    Text(state.lastSyncTime, color = c.muted, fontSize = 10.sp)
                 }
             }
-            Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(c.border))
+
+            // Live 4s pill
+            val liveColor = if (state.autoRefresh) c.green else c.textDim
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (state.autoRefresh) c.green.copy(alpha = 0.14f) else c.card)
+                    .border(1.dp, if (state.autoRefresh) c.green.copy(alpha = 0.45f) else c.border, RoundedCornerShape(10.dp))
+                    .clickable { vm.toggleAutoRefresh() }
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Text(if (state.autoRefresh) "Live 4s" else "Paused", color = liveColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+
+            Spacer(Modifier.width(6.dp))
+
+            // Exact WebUI primary blue gradient refresh button
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF0EA5E9), Color(0xFF0284C7))))
+                    .border(1.dp, c.accent.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                    .clickable { vm.manualRefresh() },
+                contentAlignment = Alignment.Center
+            ) {
+                if (state.isRefreshing) {
+                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = Color.White)
+                } else {
+                    Icon(Icons.Rounded.Refresh, contentDescription = "Refresh", tint = Color.White, modifier = Modifier.size(16.dp))
+                }
+            }
+
+            Spacer(Modifier.width(6.dp))
+
+            // Exact WebUI bordered dark settings icon button
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(c.card)
+                    .border(1.dp, c.border, RoundedCornerShape(10.dp))
+                    .clickable { vm.setShowingSettings(true) },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.Settings, contentDescription = "Settings", tint = c.text, modifier = Modifier.size(16.dp))
+            }
+
+            Spacer(Modifier.width(6.dp))
+
+            // Exact WebUI danger clear button
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(c.card)
+                    .border(1.dp, c.red.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                    .clickable { vm.requestClearLogs() }
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            ) {
+                Text("Clear", color = c.red, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(c.border))
     }
 }
 
@@ -922,16 +1168,16 @@ private fun PendingShutdownBanner(pending: PendingShutdown, onCancel: () -> Unit
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(c.red.copy(alpha = 0.2f))
-            .border(1.dp, c.red.copy(alpha = 0.6f))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(Brush.horizontalGradient(listOf(c.red.copy(alpha = 0.24f), c.red.copy(alpha = 0.12f))))
+            .border(1.dp, c.red.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(Icons.Rounded.Warning, contentDescription = null, tint = c.red, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
-            Text("WI-FI CUT — SHUTDOWN IN ${left}s", color = c.red, fontWeight = FontWeight.ExtraBold, fontSize = 12.5.sp)
-            Text("IP: ${pending.ip} (${pending.user})", color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+            Text("WI-FI CUT — SHUTDOWN IN ${left}s", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+            Text("IP: ${pending.ip} (${pending.user})", color = Color(0xFFFECDD3), fontSize = 11.sp, fontFamily = FontFamily.Monospace)
         }
         Button(
             onClick = onCancel,
@@ -948,7 +1194,7 @@ private fun CyberStatsGrid(state: MainUiState) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         CyberStatTile("CONNECTIONS", formatCompact(s.totalConns), c.accent, Modifier.weight(1f))
         CyberStatTile("UNIQUE IPs", formatCompact(s.uniqueIps), c.purple, Modifier.weight(1f))
-        CyberStatTile("PROBES", formatCompact(s.totalFails), c.red, Modifier.weight(1f))
+        CyberStatTile("PROBES / FAIL", formatCompact(s.totalFails), c.red, Modifier.weight(1f))
         CyberStatTile("LOGINS", formatCompact(s.totalLogins), c.green, Modifier.weight(1f))
     }
 }
@@ -956,16 +1202,25 @@ private fun CyberStatsGrid(state: MainUiState) {
 @Composable
 private fun CyberStatTile(label: String, value: String, color: Color, modifier: Modifier) {
     val c = LocalVdColors.current
-    Column(
+    Box(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(c.card)
             .border(1.dp, c.border, RoundedCornerShape(14.dp))
-            .padding(horizontal = 10.dp, vertical = 11.dp)
     ) {
-        Text(value, color = color, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-        Spacer(Modifier.height(2.dp))
-        Text(label, color = c.textDim, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // Exact WebUI .stat::before 2dp colored top accent stripe
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(color.copy(alpha = 0.75f))
+                .align(Alignment.TopCenter)
+        )
+        Column(modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 11.dp, bottom = 10.dp)) {
+            Text(value, color = color, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            Spacer(Modifier.height(4.dp))
+            Text(label, color = c.muted, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.45.sp, maxLines = 2, lineHeight = 11.5.sp, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
@@ -976,45 +1231,58 @@ private fun CyberKillSwitchCard(state: MainUiState, vm: MainViewModel) {
     val statusColor = if (armed) c.red else c.green
     var delayMenuOpen by remember { mutableStateOf(false) }
 
+    val cardBrush = if (armed) {
+        Brush.linearGradient(listOf(c.red.copy(alpha = 0.12f), c.card.copy(alpha = 0.95f)))
+    } else {
+        SolidColor(c.card)
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(c.card)
-            .border(1.dp, if (armed) c.red.copy(alpha = 0.45f) else c.border, RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .background(cardBrush)
+            .border(1.dp, if (armed) c.red.copy(alpha = 0.55f) else c.border, RoundedCornerShape(14.dp))
             .padding(horizontal = 13.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Kill-Switch", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("Kill-Switch", color = c.text, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(99.dp))
+                        .clip(RoundedCornerShape(999.dp))
                         .background(statusColor.copy(alpha = 0.14f))
-                        .border(1.dp, statusColor.copy(alpha = 0.45f), RoundedCornerShape(99.dp))
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                        .border(1.dp, statusColor.copy(alpha = if (armed) 0.45f else 0.35f), RoundedCornerShape(999.dp))
+                        .padding(horizontal = 7.dp, vertical = 2.dp)
                 ) {
-                    Text(if (armed) "ARMED" else "DISARMED", color = statusColor, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(if (armed) "ARMED" else "DISARMED", color = statusColor, fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
                 }
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(3.dp))
             Text(
-                if (armed) "Baseline: ${state.ksBaseline} • Cuts Wi-Fi & powers off in ${state.ksDelay}s"
+                if (armed) "Baseline: ${state.ksBaseline} • Cuts Wi-Fi & shuts down in ${state.ksDelay}s on non-whitelisted login"
                 else "Off • Logs unauthorized logins without shutdown",
                 color = c.textDim,
-                fontSize = 11.5.sp
+                fontSize = 11.sp,
+                lineHeight = 14.5.sp
             )
         }
         Spacer(Modifier.width(8.dp))
         Box {
-            OutlinedButton(
-                onClick = { delayMenuOpen = true },
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, c.border),
-                modifier = Modifier.height(36.dp)
-            ) { Text("${state.ksDelay}s", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface) }
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(c.card)
+                    .border(1.dp, c.border, RoundedCornerShape(10.dp))
+                    .clickable { delayMenuOpen = true }
+                    .padding(horizontal = 9.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("${state.ksDelay}s", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = c.text)
+                Spacer(Modifier.width(3.dp))
+                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = c.textDim, modifier = Modifier.size(14.dp))
+            }
             DropdownMenu(expanded = delayMenuOpen, onDismissRequest = { delayMenuOpen = false }) {
                 listOf(3, 5, 10, 15, 30).forEach { sec ->
                     DropdownMenuItem(text = { Text("${sec}s delay") }, onClick = { delayMenuOpen = false; vm.setKillSwitchDelay(sec) })
@@ -1022,17 +1290,16 @@ private fun CyberKillSwitchCard(state: MainUiState, vm: MainViewModel) {
             }
         }
         Spacer(Modifier.width(6.dp))
-        Button(
-            onClick = { vm.onKillSwitchClick() },
-            shape = RoundedCornerShape(10.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (armed) c.green.copy(alpha = 0.16f) else c.red.copy(alpha = 0.16f),
-                contentColor = if (armed) c.green else c.red
-            ),
-            border = BorderStroke(1.dp, (if (armed) c.green else c.red).copy(alpha = 0.45f)),
-            modifier = Modifier.height(36.dp)
-        ) { Text(if (armed) "Disarm" else "Arm", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background((if (armed) c.green else c.red).copy(alpha = 0.14f))
+                .border(1.dp, (if (armed) c.green else c.red).copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                .clickable { vm.onKillSwitchClick() }
+                .padding(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+            Text(if (armed) "Disarm" else "Arm", color = if (armed) c.green else c.red, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
@@ -1042,34 +1309,41 @@ private fun CyberTabsRow(active: MainTab, ipCount: Long, feedCount: Int, loginCo
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(13.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(c.card)
-            .border(1.dp, c.border, RoundedCornerShape(13.dp))
+            .border(1.dp, c.border, RoundedCornerShape(14.dp))
             .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        CyberTabItem(MainTab.IPS, formatCompact(ipCount), active == MainTab.IPS, Modifier.weight(1f)) { onSelect(MainTab.IPS) }
-        CyberTabItem(MainTab.FEED, "$feedCount", active == MainTab.FEED, Modifier.weight(1f)) { onSelect(MainTab.FEED) }
-        CyberTabItem(MainTab.LOGINS, "$loginCount", active == MainTab.LOGINS, Modifier.weight(1f)) { onSelect(MainTab.LOGINS) }
+        CyberTabItem("Source IPs", formatCompact(ipCount), active == MainTab.IPS, Modifier.weight(1f)) { onSelect(MainTab.IPS) }
+        CyberTabItem("Live Feed", "$feedCount", active == MainTab.FEED, Modifier.weight(1f)) { onSelect(MainTab.FEED) }
+        CyberTabItem("Logins", "$loginCount", active == MainTab.LOGINS, Modifier.weight(1f)) { onSelect(MainTab.LOGINS) }
     }
 }
 
 @Composable
-private fun CyberTabItem(tab: MainTab, count: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun CyberTabItem(label: String, count: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val c = LocalVdColors.current
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) c.accent.copy(alpha = 0.14f) else Color.Transparent)
-            .border(1.dp, if (selected) c.accent.copy(alpha = 0.45f) else Color.Transparent, RoundedCornerShape(10.dp))
+            .background(if (selected) c.cardAlt else Color.Transparent)
+            .border(1.dp, if (selected) c.accent.copy(alpha = 0.30f) else Color.Transparent, RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 8.dp, horizontal = 6.dp),
+            .padding(vertical = 8.dp, horizontal = 4.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(tab.label, color = if (selected) c.accent else c.textDim, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, color = if (selected) c.accent else c.muted, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         Spacer(Modifier.width(5.dp))
-        Text(count, color = if (selected) c.accent else c.textDim, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .background(if (selected) c.accent.copy(alpha = 0.14f) else Color(0x2494A3B8))
+                .padding(horizontal = 5.dp, vertical = 1.dp)
+        ) {
+            Text(count, color = if (selected) c.accent else c.textDim, fontSize = 9.5.sp, fontFamily = FontFamily.Monospace)
+        }
     }
 }
 
@@ -1079,55 +1353,93 @@ private fun CyberIpControls(state: MainUiState, vm: MainViewModel) {
     var sortMenu by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            value = state.searchQuery,
-            onValueChange = { vm.setSearchQuery(it) },
-            placeholder = { Text("Search IP, username, country or ISP...", fontSize = 13.sp, color = c.textDim) },
-            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = c.textDim, modifier = Modifier.size(18.dp)) },
-            trailingIcon = {
-                if (state.searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { vm.setSearchQuery("") }) {
-                        Icon(Icons.Rounded.Close, contentDescription = "Clear", tint = c.textDim, modifier = Modifier.size(17.dp))
-                    }
+        // Exact WebUI dark #0c121c search bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(10.dp))
+                .background(c.inputBg)
+                .border(1.dp, c.border, RoundedCornerShape(10.dp))
+                .padding(horizontal = 11.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Rounded.Search, contentDescription = null, tint = c.muted, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Box(modifier = Modifier.weight(1f)) {
+                if (state.searchQuery.isEmpty()) {
+                    Text("Search IP, username, country or ISP...", color = c.muted, fontSize = 12.5.sp)
                 }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(13.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = c.card,
-                unfocusedContainerColor = c.card,
-                focusedBorderColor = c.accent.copy(alpha = 0.65f),
-                unfocusedBorderColor = c.border
-            ),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                IpFilter.entries.forEach { flt ->
-                    val sel = state.filter == flt
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(if (sel) c.accent.copy(alpha = 0.16f) else c.card)
-                            .border(1.dp, if (sel) c.accent.copy(alpha = 0.55f) else c.border, RoundedCornerShape(99.dp))
-                            .clickable { vm.setFilter(flt) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    ) { Text(flt.label, color = if (sel) c.accent else c.textDim, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) }
+                BasicTextField(
+                    value = state.searchQuery,
+                    onValueChange = { vm.setSearchQuery(it) },
+                    singleLine = true,
+                    textStyle = TextStyle(color = c.text, fontSize = 12.5.sp),
+                    cursorBrush = SolidColor(c.accent),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            if (state.searchQuery.isNotEmpty()) {
+                Icon(
+                    Icons.Rounded.Close,
+                    contentDescription = "Clear",
+                    tint = c.muted,
+                    modifier = Modifier.size(16.dp).clickable { vm.setSearchQuery("") }
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IpFilter.entries.forEach { flt ->
+                val sel = state.filter == flt
+                val pColor = when (flt) {
+                    IpFilter.LOGINS -> c.green
+                    IpFilter.PROBES -> c.red
+                    else -> c.accent
+                }
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(if (sel) pColor.copy(alpha = 0.14f) else c.card)
+                        .border(1.dp, if (sel) pColor.copy(alpha = 0.45f) else c.border, RoundedCornerShape(999.dp))
+                        .clickable { vm.setFilter(flt) }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    Text(flt.label, color = if (sel) pColor else c.textDim, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
-            Spacer(Modifier.width(6.dp))
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "%,d IPs • Page %d/%d".format(state.filteredIps.size, state.currentPage, state.totalPages),
+                color = c.muted,
+                fontSize = 10.5.sp,
+                fontFamily = FontFamily.Monospace
+            )
             Box {
-                Box(
+                Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
                         .background(c.card)
                         .border(1.dp, c.border, RoundedCornerShape(10.dp))
                         .clickable { sortMenu = true }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                ) { Text(state.sort.label, color = MaterialTheme.colorScheme.onSurface, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(state.sort.label, color = c.text, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.width(4.dp))
+                    Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null, tint = c.textDim, modifier = Modifier.size(14.dp))
+                }
                 DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
                     IpSort.entries.forEach { s ->
                         DropdownMenuItem(text = { Text(s.label) }, onClick = { sortMenu = false; vm.setSort(s) })
@@ -1164,150 +1476,233 @@ private fun CyberIpCard(
         priv -> (if (entry.ok > 0) "LAN • ${entry.ok} login" else "LAN") to c.purple
         entry.ok > 0 -> "${entry.ok} login / ${entry.conns} conn" to c.green
         entry.fails > 0 -> "${entry.fails} probe / ${entry.conns} conn" to c.red
-        else -> "${entry.conns} conn" to c.accent
+        else -> "${entry.conns} conn" to c.textDim
     }
     val borderColor = when {
-        isBlocked -> c.red.copy(alpha = 0.55f)
-        entry.ok > 0 -> c.green.copy(alpha = 0.40f)
+        isBlocked -> Color(0x73F43F5E)
+        entry.ok > 0 -> c.green.copy(alpha = 0.35f)
         else -> c.border
+    }
+    val bgBrush = when {
+        isBlocked -> Brush.linearGradient(listOf(Color(0x14F43F5E), c.card))
+        entry.ok > 0 -> Brush.linearGradient(listOf(c.green.copy(alpha = 0.06f), c.card))
+        else -> SolidColor(c.card)
     }
     val barPct = (entry.score.toFloat() / maxScore.toFloat()).coerceIn(0.05f, 1f)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(15.dp))
-            .background(c.card)
-            .border(1.dp, borderColor, RoundedCornerShape(15.dp))
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(bgBrush)
+            .border(1.dp, borderColor, RoundedCornerShape(14.dp))
+            .padding(horizontal = 13.dp, vertical = 12.dp)
     ) {
+        // Header row
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f).clickable(onClick = onCopy)) {
-                Text(entry.ip, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(entry.ip, color = c.text, fontSize = 14.5.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.width(6.dp))
-                Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy IP", tint = c.textDim, modifier = Modifier.size(13.dp))
+                Icon(Icons.Rounded.ContentCopy, contentDescription = "Copy IP", tint = c.muted, modifier = Modifier.size(12.dp))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (isBlocked) TinyBadge("BLOCKED", c.red) else if (isWhitelisted) TinyBadge("WL", c.green)
-                TinyBadge(badgeText, badgeColor)
+                if (isBlocked) CyberBadge("BLOCKED", Color(0xFFFDA4AF), Color(0x33F43F5E), Color(0x80F43F5E))
+                else if (isWhitelisted) CyberBadge("WL", c.green, c.green.copy(alpha = 0.14f), c.green.copy(alpha = 0.38f))
+                CyberBadge(badgeText, badgeColor, badgeColor.copy(alpha = 0.14f), badgeColor.copy(alpha = 0.28f))
             }
         }
-        Box(modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(99.dp)).background(c.chipBg)) {
+
+        // Activity bar
+        Spacer(Modifier.height(8.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(3.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(Color(0x1A94A3B8))
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(barPct)
                     .fillMaxHeight()
-                    .background(Brush.horizontalGradient(if (entry.ok > 0) listOf(c.green, c.accent) else listOf(c.amber, c.red)))
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            when {
+                                entry.ok > 0 -> listOf(c.green, c.accent)
+                                entry.fails > 0 -> listOf(c.amber, c.red)
+                                else -> listOf(c.accent, c.purple)
+                            }
+                        )
+                    )
             )
         }
+        Spacer(Modifier.height(7.dp))
+
+        // Geo row
         if (priv) {
             Text("Local / Private Network", color = c.textDim, fontSize = 11.5.sp)
         } else if (geo != null) {
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Public, contentDescription = null, tint = c.accent, modifier = Modifier.size(13.dp))
                     Spacer(Modifier.width(5.dp))
-                    Text(geo.locationLine().ifBlank { "Unknown location" }, color = MaterialTheme.colorScheme.onSurface, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(geo.locationLine().ifBlank { "Unknown location" }, color = c.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 val detail = geo.detailLine()
                 if (detail.isNotBlank()) {
-                    Text(detail, color = c.textDim, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("• $detail", color = c.muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         } else {
-            Text("Resolving location...", color = c.textDim, fontSize = 11.sp)
+            Text("Resolving location...", color = c.muted, fontSize = 11.sp)
         }
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            FlowRow(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+
+        // Exact WebUI meta-row top divider
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+        Spacer(Modifier.height(8.dp))
+
+        // Users + timestamp
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
+            FlowRow(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (entry.users.isEmpty()) {
-                    Text("no username (banner scan)", color = c.textDim, fontSize = 11.sp, fontStyle = FontStyle.Italic)
+                    Text("no username (banner scan)", color = c.muted, fontSize = 10.5.sp, fontStyle = FontStyle.Italic)
                 } else {
                     entry.users.take(6).forEach { u ->
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(c.amber.copy(alpha = 0.12f))
-                                .border(1.dp, c.amber.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .background(c.amber.copy(alpha = 0.14f))
+                                .border(1.dp, c.amber.copy(alpha = 0.22f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 6.dp, vertical = 1.dp)
                         ) { Text(u, color = c.amber, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, maxLines = 1) }
                     }
                     val extra = entry.userCount - entry.users.take(6).size
-                    if (extra > 0) Text("+$extra", color = c.textDim, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace)
+                    if (extra > 0) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(0x1F94A3B8))
+                                .border(1.dp, c.border, RoundedCornerShape(6.dp))
+                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                        ) { Text("+$extra more", color = c.textDim, fontSize = 10.sp, fontFamily = FontFamily.Monospace) }
+                    }
                 }
             }
             Spacer(Modifier.width(8.dp))
-            Text(entry.lastSeen, color = c.textDim, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+            Text(entry.lastSeen, color = c.muted, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
         }
+
+        // Exact WebUI ip-actions top divider + compact 7dp buttons
         if (!priv) {
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                val (aLabel, aColor) = if (abuse != null) {
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x1F94A3B8)))
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                val (aLabel, aColor, aBg, aBrd) = if (abuse != null) {
                     val col = when {
                         abuse.score >= 50 -> c.red
                         abuse.score >= 15 -> c.amber
                         else -> c.green
                     }
-                    "Abuse ${abuse.score}%" to col
-                } else "AbuseDB" to c.textDim
-                ActionChip(aLabel, aColor, tinted = abuse != null, onClick = onAbuseClick)
-                ActionChip(if (isBlocked) "Unblock" else "Block", if (isBlocked) c.red else MaterialTheme.colorScheme.onSurface, tinted = isBlocked, onClick = onBlockClick)
-                ActionChip(if (isWhitelisted) "Whitelisted" else "Whitelist", if (isWhitelisted) c.green else MaterialTheme.colorScheme.onSurface, tinted = isWhitelisted, onClick = onWhitelistClick)
+                    Quad("Abuse ${abuse.score}%", col, col.copy(alpha = 0.14f), col.copy(alpha = 0.35f))
+                } else {
+                    Quad("AbuseDB", c.textDim, c.cardAlt, c.border)
+                }
+                CyberActionBtn(aLabel, aColor, aBg, aBrd, onAbuseClick)
+                CyberActionBtn(
+                    if (isBlocked) "Unblock" else "Block",
+                    if (isBlocked) Color(0xFFFDA4AF) else c.textDim,
+                    if (isBlocked) Color(0x29F43F5E) else c.cardAlt,
+                    if (isBlocked) Color(0x80F43F5E) else c.border,
+                    onBlockClick
+                )
+                CyberActionBtn(
+                    if (isWhitelisted) "Whitelisted" else "Whitelist",
+                    if (isWhitelisted) c.green else c.textDim,
+                    if (isWhitelisted) c.green.copy(alpha = 0.14f) else c.cardAlt,
+                    if (isWhitelisted) c.green.copy(alpha = 0.42f) else c.border,
+                    onWhitelistClick
+                )
             }
         }
     }
 }
 
+private data class Quad(val label: String, val fg: Color, val bg: Color, val brd: Color)
+
 @Composable
-private fun TinyBadge(text: String, color: Color) {
+private fun CyberBadge(text: String, fg: Color, bg: Color, brd: Color) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(99.dp))
-            .background(color.copy(alpha = 0.13f))
-            .border(1.dp, color.copy(alpha = 0.40f), RoundedCornerShape(99.dp))
-            .padding(horizontal = 7.dp, vertical = 2.dp)
-    ) { Text(text, color = color, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+            .clip(RoundedCornerShape(999.dp))
+            .background(bg)
+            .border(1.dp, brd, RoundedCornerShape(999.dp))
+            .padding(horizontal = 8.dp, vertical = 3.dp)
+    ) { Text(text, color = fg, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
 }
 
 @Composable
-private fun ActionChip(label: String, color: Color, tinted: Boolean, onClick: () -> Unit) {
-    val c = LocalVdColors.current
+private fun CyberActionBtn(label: String, fg: Color, bg: Color, brd: Color, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (tinted) color.copy(alpha = 0.14f) else c.chipBg)
-            .border(1.dp, if (tinted) color.copy(alpha = 0.45f) else c.chipBorder, RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(7.dp))
+            .background(bg)
+            .border(1.dp, brd, RoundedCornerShape(7.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp)
-    ) { Text(label, color = color, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) }
+            .padding(horizontal = 9.dp, vertical = 4.dp)
+    ) { Text(label, color = fg, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold) }
 }
 
 @Composable
-private fun RawLogCard(line: String, isM3: Boolean, isLogin: Boolean = false, isAlert: Boolean = false) {
+private fun CyberLogContainer(lines: List<String>, isOffending: Boolean) {
     val c = LocalVdColors.current
-    val scheme = MaterialTheme.colorScheme
-    val col = when {
-        isAlert -> c.red
-        isLogin -> c.green
-        else -> scheme.onSurface
-    }
-    if (isM3) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = if (isAlert) scheme.errorContainer else scheme.surfaceContainerLow)
-        ) {
-            Text(line, color = if (isAlert) scheme.onErrorContainer else col, fontSize = 11.sp, fontFamily = FontFamily.Monospace, lineHeight = 15.sp, modifier = Modifier.padding(12.dp))
-        }
-    } else {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(c.card)
-                .border(1.dp, if (isAlert) c.red.copy(alpha = 0.45f) else c.border, RoundedCornerShape(10.dp))
-                .padding(horizontal = 10.dp, vertical = 8.dp)
-        ) {
-            Text(line, color = col, fontSize = 11.sp, fontFamily = FontFamily.Monospace, lineHeight = 15.sp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(c.card)
+            .border(1.dp, c.border, RoundedCornerShape(14.dp))
+    ) {
+        lines.forEachIndexed { idx, line ->
+            val isOk = line.contains("succeeded for") || line.contains("WHITELISTED_OK")
+            val isFail = line.contains("UNAUTHORIZED") || line.contains("Bad password") || line.contains("Exit before auth") || line.contains("nonexistent user")
+            val barColor = when {
+                isFail -> c.red
+                isOk -> c.green
+                isOffending -> c.accent
+                else -> c.accent
+            }
+            val rowBg = when {
+                isFail -> c.red.copy(alpha = 0.05f)
+                isOk -> c.green.copy(alpha = 0.06f)
+                else -> Color.Transparent
+            }
+            val txtColor = when {
+                isFail -> Color(0xFFFFE4E6)
+                isOk -> Color(0xFFD1FAE5)
+                else -> Color(0xFFE0F2FE)
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
+                    .background(rowBg)
+            ) {
+                Box(modifier = Modifier.width(3.dp).fillMaxHeight().background(barColor))
+                Text(
+                    text = line,
+                    color = txtColor,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    lineHeight = 15.sp,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                )
+            }
+            if (idx < lines.lastIndex) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(c.border))
+            }
         }
     }
 }
@@ -1348,7 +1743,7 @@ fun RootDeniedScreen(onRetry: () -> Unit) {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(Icons.Rounded.Warning, contentDescription = null, tint = c.red, modifier = Modifier.size(48.dp))
-            Text("Root Access Required", color = MaterialTheme.colorScheme.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("Root Access Required", color = c.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             Text(
                 "Grant superuser permission to VD Dropbear in APatch, KernelSU, or Magisk to read /data/adb logs and manage firewall rules.",
                 color = c.textDim,

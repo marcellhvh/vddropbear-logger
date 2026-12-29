@@ -15,8 +15,6 @@ on:
       - 'META-INF/**'
       - '.github/workflows/build-app.yml'
   workflow_dispatch:
-  release:
-    types: [published]
 
 permissions:
   contents: write
@@ -60,18 +58,20 @@ jobs:
         run: gradle --no-daemon :app:assembleRelease
 
       - name: Fetch static curl (aarch64-musl) & CA bundle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/bin" "$RUNNER_TEMP/curl-extract"
-          CURL_URL=$(curl -fsSL https://api.github.com/repos/stunnel/static-curl/releases/latest \
+          CURL_URL=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/stunnel/static-curl/releases/latest \
             | jq -r '.assets[] | select(.name | test("^curl-linux-aarch64-musl-.*\\.tar\\.xz$")) | .browser_download_url' \
             | head -n 1)
           echo "Downloading: $CURL_URL"
-          curl -fsSL "$CURL_URL" -o "$RUNNER_TEMP/curl.tar.xz"
+          curl -fsSL --retry 3 "$CURL_URL" -o "$RUNNER_TEMP/curl.tar.xz"
           tar -xJf "$RUNNER_TEMP/curl.tar.xz" -C "$RUNNER_TEMP/curl-extract"
           mv "$(find "$RUNNER_TEMP/curl-extract" -type f -name curl | head -n 1)" "$RUNNER_TEMP/bin/curl"
           chmod 0755 "$RUNNER_TEMP/bin/curl"
-          curl -fsSL https://curl.se/ca/cacert.pem -o "$RUNNER_TEMP/bin/cacert.pem"
+          curl -fsSL --retry 3 https://curl.se/ca/cacert.pem -o "$RUNNER_TEMP/bin/cacert.pem"
           chmod 0644 "$RUNNER_TEMP/bin/cacert.pem"
 
       - name: Package WebUI ZIP and App-bundled ZIP
@@ -104,14 +104,3 @@ jobs:
           path: |
             dist/*.zip
             dist/*.apk
-
-      - name: Attach assets to GitHub release
-        if: github.event_name == 'release'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release upload "${{ github.event.release.tag_name }}" \
-            "dist/vddropbear-logger-${MODULE_VER}.zip" \
-            "dist/vddropbear-logger-app-${MODULE_VER}.zip" \
-            "dist/vddropbear-app-${MODULE_VER}.apk" \
-            --clobber

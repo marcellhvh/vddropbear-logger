@@ -10,6 +10,7 @@ import io.github.marcellhvh.vddropbear.data.AbuseInfo
 import io.github.marcellhvh.vddropbear.data.AbuseModalState
 import io.github.marcellhvh.vddropbear.data.AppSettings
 import io.github.marcellhvh.vddropbear.data.GeoInfo
+import io.github.marcellhvh.vddropbear.data.IPS_PER_PAGE
 import io.github.marcellhvh.vddropbear.data.IpEntry
 import io.github.marcellhvh.vddropbear.data.IpFilter
 import io.github.marcellhvh.vddropbear.data.IpSort
@@ -192,7 +193,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
             if (poll.logBytes == 0L) {
                 lastStatsMeta = lastAuthMeta
-                _state.update { it.copy(stats = StatsSnapshot(), filteredIps = emptyList(), errorMessage = null) }
+                _state.update {
+                    it.copy(
+                        stats = StatsSnapshot(),
+                        filteredIps = emptyList(),
+                        pagedIps = emptyList(),
+                        currentPage = 1,
+                        totalPages = 1,
+                        errorMessage = null
+                    )
+                }
                 return
             }
 
@@ -255,25 +265,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setFilter(filter: IpFilter) {
-        _state.update { it.copy(filter = filter) }
-        recomputeFiltered()
+        _state.update { it.copy(filter = filter, currentPage = 1) }
+        recomputeFiltered(resetPage = true)
     }
 
     fun setSort(sort: IpSort) {
-        _state.update { it.copy(sort = sort) }
-        recomputeFiltered()
+        _state.update { it.copy(sort = sort, currentPage = 1) }
+        recomputeFiltered(resetPage = true)
     }
 
     fun setSearchQuery(q: String) {
-        _state.update { it.copy(searchQuery = q) }
+        _state.update { it.copy(searchQuery = q, currentPage = 1) }
         filterJob?.cancel()
         filterJob = viewModelScope.launch {
             delay(120)
-            recomputeFiltered()
+            recomputeFiltered(resetPage = true)
         }
     }
 
-    private fun recomputeFiltered() {
+    fun goToPage(page: Int) {
+        _state.update { cur ->
+            val maxP = maxOf(1, (cur.filteredIps.size + IPS_PER_PAGE - 1) / IPS_PER_PAGE)
+            val safe = page.coerceIn(1, maxP)
+            val from = (safe - 1) * IPS_PER_PAGE
+            val to = minOf(from + IPS_PER_PAGE, cur.filteredIps.size)
+            cur.copy(
+                currentPage = safe,
+                totalPages = maxP,
+                pagedIps = if (from < to) cur.filteredIps.subList(from, to) else emptyList()
+            )
+        }
+    }
+
+    private fun recomputeFiltered(resetPage: Boolean = false) {
         val snap = _state.value
         val items = snap.stats.items
         val filter = snap.filter
@@ -281,6 +305,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val q = snap.searchQuery.trim().lowercase()
         val geo = snap.geoMap
         val top150 = snap.settings.top150Only
+        val requestedPage = if (resetPage) 1 else snap.currentPage
 
         viewModelScope.launch {
             val result = withContext(Dispatchers.Default) {
@@ -316,7 +341,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     )
                 }
             }
-            _state.update { it.copy(filteredIps = result) }
+            val maxP = maxOf(1, (result.size + IPS_PER_PAGE - 1) / IPS_PER_PAGE)
+            val safe = requestedPage.coerceIn(1, maxP)
+            val from = (safe - 1) * IPS_PER_PAGE
+            val to = minOf(from + IPS_PER_PAGE, result.size)
+            val slice = if (from < to) result.subList(from, to) else emptyList()
+            _state.update {
+                it.copy(
+                    filteredIps = result,
+                    pagedIps = slice,
+                    currentPage = safe,
+                    totalPages = maxP
+                )
+            }
         }
     }
 
@@ -374,7 +411,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val next = transform(_state.value.settings)
         val prevTop = _state.value.settings.top150Only
         _state.update { it.copy(settings = next) }
-        if (next.top150Only != prevTop) recomputeFiltered()
+        if (next.top150Only != prevTop) recomputeFiltered(resetPage = true)
         viewModelScope.launch {
             if (repo.saveSettings(next)) {
                 val ss = repo.loadSettingsStatus()
@@ -729,6 +766,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 it.copy(
                     stats = StatsSnapshot(),
                     filteredIps = emptyList(),
+                    pagedIps = emptyList(),
+                    currentPage = 1,
+                    totalPages = 1,
                     feedLines = emptyList(),
                     offendingLines = emptyList(),
                     logBytes = 0L,
