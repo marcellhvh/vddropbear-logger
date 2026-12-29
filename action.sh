@@ -32,7 +32,7 @@ is_our_pid() {
 }
 
 echo "=========================================="
-echo " VD Dropbear Auth Logger v1.0.3 (APatch/KSU/Magisk)"
+echo " VD Dropbear Auth Logger v1.1.0 (APatch/KSU/Magisk)"
 echo "=========================================="
 WPID=$(tr -cd '0-9' < "$PID_FILE" 2>/dev/null)
 if is_our_pid "$WPID" "service.sh"; then

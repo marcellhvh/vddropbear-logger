@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # APatch & KernelSU installer hook (APatch/KSU ignore custom META-INF update-binary)
 
-ui_print "- Installing VD Dropbear Auth Logger v1.0.3"
+ui_print "- Installing VD Dropbear Auth Logger v1.1.0"
 
 # Permissions on staged module files
 chmod 0755 "$MODPATH/service.sh" "$MODPATH/action.sh" "$MODPATH/aggregate.sh" "$MODPATH/sync-cache.sh" 2>/dev/null
@@ -71,6 +71,23 @@ fi
 # Flag update so service.sh fires one update notification on next start
 date '+%Y-%m-%d %H:%M:%S' > /data/adb/vddropbear-updated.flag
 chmod 600 /data/adb/vddropbear-updated.flag 2>/dev/null
+
+# If this is the app-bundled zip, install/update the native companion APK automatically
+if [ -f "$MODPATH/vddropbear-app.apk" ]; then
+    if command -v pm >/dev/null 2>&1; then
+        ui_print "- Installing VD Dropbear app..."
+        cp -f "$MODPATH/vddropbear-app.apk" /data/local/tmp/vddropbear-app.apk 2>/dev/null
+        chmod 0644 /data/local/tmp/vddropbear-app.apk 2>/dev/null
+        if pm install -r /data/local/tmp/vddropbear-app.apk >/dev/null 2>&1; then
+            ui_print "- Installed/updated VD Dropbear app"
+        else
+            ui_print "! App auto-install failed — install vddropbear-app.apk manually"
+        fi
+        rm -f /data/local/tmp/vddropbear-app.apk 2>/dev/null
+    else
+        ui_print "! pm unavailable — install vddropbear-app.apk after reboot"
+    fi
+fi
 
 # Report detected awk/BusyBox backend
 _bb=""

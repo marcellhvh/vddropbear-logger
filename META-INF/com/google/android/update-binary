@@ -34,6 +34,19 @@ fi
 date '+%Y-%m-%d %H:%M:%S' > /data/adb/vddropbear-updated.flag
 chmod 600 /data/adb/vddropbear-updated.flag
 
+# If this is the app-bundled zip, install/update the native companion APK automatically
+if [ -f "$MODPATH/vddropbear-app.apk" ] && command -v pm >/dev/null 2>&1; then
+    ui_print "- Installing VD Dropbear app..."
+    cp -f "$MODPATH/vddropbear-app.apk" /data/local/tmp/vddropbear-app.apk 2>/dev/null
+    chmod 0644 /data/local/tmp/vddropbear-app.apk 2>/dev/null
+    if pm install -r /data/local/tmp/vddropbear-app.apk >/dev/null 2>&1; then
+        ui_print "- Installed/updated VD Dropbear app"
+    else
+        ui_print "! App auto-install failed — install vddropbear-app.apk manually"
+    fi
+    rm -f /data/local/tmp/vddropbear-app.apk 2>/dev/null
+fi
+
 # Preserve armed kill-switch state across installs/upgrades; clear any stale pending shutdown
 rmdir /data/adb/vddropbear-agg.lock 2>/dev/null
 rm -f /data/adb/vddropbear-shutdown.pending 2>/dev/null
@@ -68,7 +81,7 @@ EOF
     chmod 600 /data/adb/vddropbear-settings.conf
 fi
 
-ui_print "- Installed VD Dropbear Auth Logger v1.0.3"
+ui_print "- Installed VD Dropbear Auth Logger v1.1.0"
 ui_print "- Added APatch/KSU customize.sh + hot-update support"
 ui_print "- Auto-detects BusyBox/awk & uses setuidgid for notifications"
 ui_print "- Redesigned WebUI with search, filters, pagination & error diagnostics"

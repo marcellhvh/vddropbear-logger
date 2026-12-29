@@ -1,0 +1,117 @@
+name: Build Native App & Module ZIPs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android-app/**'
+      - 'service.sh'
+      - 'action.sh'
+      - 'aggregate.sh'
+      - 'sync-cache.sh'
+      - 'customize.sh'
+      - 'module.prop'
+      - 'webroot/**'
+      - 'META-INF/**'
+      - '.github/workflows/build-app.yml'
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.13
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+
+      - name: Decode signing keystore (if configured)
+        env:
+          SIGNING_KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$SIGNING_KEYSTORE_B64" ]; then
+            echo "$SIGNING_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+            echo "Using persistent release signing keystore."
+          else
+            echo "No SIGNING_KEYSTORE_B64 secret set; falling back to debug signing."
+          fi
+
+      - name: Build release APK
+        working-directory: android-app
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Fetch static curl (aarch64-musl) & CA bundle
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin" "$RUNNER_TEMP/curl-extract"
+          CURL_URL=$(curl -fsSL https://api.github.com/repos/stunnel/static-curl/releases/latest \
+            | jq -r '.assets[] | select(.name | test("^curl-linux-aarch64-musl-.*\\.tar\\.xz$")) | .browser_download_url' \
+            | head -n 1)
+          echo "Downloading: $CURL_URL"
+          curl -fsSL "$CURL_URL" -o "$RUNNER_TEMP/curl.tar.xz"
+          tar -xJf "$RUNNER_TEMP/curl.tar.xz" -C "$RUNNER_TEMP/curl-extract"
+          mv "$(find "$RUNNER_TEMP/curl-extract" -type f -name curl | head -n 1)" "$RUNNER_TEMP/bin/curl"
+          chmod 0755 "$RUNNER_TEMP/bin/curl"
+          curl -fsSL https://curl.se/ca/cacert.pem -o "$RUNNER_TEMP/bin/cacert.pem"
+          chmod 0644 "$RUNNER_TEMP/bin/cacert.pem"
+
+      - name: Package WebUI ZIP and App-bundled ZIP
+        run: |
+          set -euo pipefail
+          VER=$(grep '^version=' module.prop | head -n 1 | cut -d'=' -f2-)
+          mkdir -p dist/webui/bin dist/app/bin
+
+          # 1. Classic WebUI module ZIP
+          cp -r service.sh action.sh aggregate.sh sync-cache.sh customize.sh \
+            module.prop ip-whitelist.default isp-whitelist.default webroot META-INF dist/webui/
+          cp "$RUNNER_TEMP/bin/curl" "$RUNNER_TEMP/bin/cacert.pem" dist/webui/bin/
+          (cd dist/webui && zip -r9 "../vddropbear-logger-${VER}.zip" .)
+
+          # 2. Slim backend module + auto-installed native APK ZIP
+          cp -r service.sh action.sh aggregate.sh sync-cache.sh customize.sh \
+            module.prop ip-whitelist.default isp-whitelist.default META-INF dist/app/
+          cp "$RUNNER_TEMP/bin/curl" "$RUNNER_TEMP/bin/cacert.pem" dist/app/bin/
+          cp android-app/app/build/outputs/apk/release/app-release.apk dist/app/vddropbear-app.apk
+          cp android-app/app/build/outputs/apk/release/app-release.apk "dist/vddropbear-app-${VER}.apk"
+          (cd dist/app && zip -r9 "../vddropbear-logger-app-${VER}.zip" .)
+
+          echo "MODULE_VER=${VER}" >> "$GITHUB_ENV"
+          ls -lh dist/*.zip dist/*.apk
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vddropbear-builds
+          path: |
+            dist/*.zip
+            dist/*.apk
+
+      - name: Attach assets to GitHub release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name }}" \
+            "dist/vddropbear-logger-${MODULE_VER}.zip" \
+            "dist/vddropbear-logger-app-${MODULE_VER}.zip" \
+            "dist/vddropbear-app-${MODULE_VER}.apk" \
+            --clobber
