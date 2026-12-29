@@ -1,20 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Compact 1-row (3x1 / 4x1) widget layout with uniform auto-sizing -->
+<!-- Wide 1-row (3x1 / 4x1) widget layout with full-height rounded stat tiles -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/wRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
-    android:gravity="center_vertical"
     android:orientation="vertical"
-    android:paddingHorizontal="12dp"
-    android:paddingVertical="6dp">
+    android:paddingHorizontal="10dp"
+    android:paddingVertical="10dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingHorizontal="2dp">
 
         <TextView
             android:id="@+id/wDot"
@@ -22,7 +22,7 @@
             android:layout_height="wrap_content"
             android:text="●"
             android:textColor="#34D399"
-            android:textSize="10sp" />
+            android:textSize="11sp" />
 
         <TextView
             android:layout_width="0dp"
@@ -33,7 +33,7 @@
             android:maxLines="1"
             android:text="Dropbear"
             android:textColor="#E8EEF7"
-            android:textSize="12.5sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <TextView
@@ -44,7 +44,7 @@
             android:maxLines="1"
             android:text="DISARMED"
             android:textColor="#34D399"
-            android:textSize="9.5sp"
+            android:textSize="10sp"
             android:textStyle="bold" />
 
         <TextView
@@ -56,7 +56,7 @@
             android:maxLines="1"
             android:text="--:--"
             android:textColor="#94A3B8"
-            android:textSize="9.5sp" />
+            android:textSize="10sp" />
 
         <TextView
             android:id="@+id/wRefresh"
@@ -65,141 +65,172 @@
             android:paddingHorizontal="4dp"
             android:text="↻"
             android:textColor="#38BDF8"
-            android:textSize="15sp"
+            android:textSize="17sp"
             android:textStyle="bold" />
     </LinearLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:gravity="top"
+        android:layout_height="0dp"
+        android:layout_marginTop="8dp"
+        android:layout_weight="1"
         android:orientation="horizontal">
 
         <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="4dp"
+            android:layout_height="match_parent"
+            android:layout_marginEnd="3dp"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:background="@drawable/widget_tile_bg"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="2dp"
+            android:paddingVertical="4dp">
 
             <TextView
                 android:id="@+id/wConns"
                 android:layout_width="match_parent"
-                android:layout_height="22dp"
-                android:autoSizeMaxTextSize="17sp"
-                android:autoSizeMinTextSize="10sp"
+                android:layout_height="28dp"
+                android:autoSizeMaxTextSize="20sp"
+                android:autoSizeMinTextSize="11sp"
                 android:autoSizeStepGranularity="1sp"
                 android:autoSizeTextType="uniform"
-                android:gravity="center_vertical"
+                android:gravity="center"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="0"
                 android:textColor="#38BDF8"
-                android:textSize="16sp"
+                android:textSize="19sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="CONNS"
                 android:textColor="#94A3B8"
-                android:textSize="8.5sp"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="4dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:background="@drawable/widget_tile_bg"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="2dp"
+            android:paddingVertical="4dp">
 
             <TextView
                 android:id="@+id/wIps"
                 android:layout_width="match_parent"
-                android:layout_height="22dp"
-                android:autoSizeMaxTextSize="17sp"
-                android:autoSizeMinTextSize="10sp"
+                android:layout_height="28dp"
+                android:autoSizeMaxTextSize="20sp"
+                android:autoSizeMinTextSize="11sp"
                 android:autoSizeStepGranularity="1sp"
                 android:autoSizeTextType="uniform"
-                android:gravity="center_vertical"
+                android:gravity="center"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="0"
                 android:textColor="#A78BFA"
-                android:textSize="16sp"
+                android:textSize="19sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="IPs"
                 android:textColor="#94A3B8"
-                android:textSize="8.5sp"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="4dp"
+            android:layout_height="match_parent"
+            android:layout_marginStart="3dp"
+            android:layout_marginEnd="3dp"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:background="@drawable/widget_tile_bg"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="2dp"
+            android:paddingVertical="4dp">
 
             <TextView
                 android:id="@+id/wFails"
                 android:layout_width="match_parent"
-                android:layout_height="22dp"
-                android:autoSizeMaxTextSize="17sp"
-                android:autoSizeMinTextSize="10sp"
+                android:layout_height="28dp"
+                android:autoSizeMaxTextSize="20sp"
+                android:autoSizeMinTextSize="11sp"
                 android:autoSizeStepGranularity="1sp"
                 android:autoSizeTextType="uniform"
-                android:gravity="center_vertical"
+                android:gravity="center"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="0"
                 android:textColor="#FB7185"
-                android:textSize="16sp"
+                android:textSize="19sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="PROBES"
                 android:textColor="#94A3B8"
-                android:textSize="8.5sp"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_marginStart="3dp"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:background="@drawable/widget_tile_bg"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="2dp"
+            android:paddingVertical="4dp">
 
             <TextView
                 android:id="@+id/wLogins"
                 android:layout_width="match_parent"
-                android:layout_height="22dp"
-                android:autoSizeMaxTextSize="17sp"
-                android:autoSizeMinTextSize="10sp"
+                android:layout_height="28dp"
+                android:autoSizeMaxTextSize="20sp"
+                android:autoSizeMinTextSize="11sp"
                 android:autoSizeStepGranularity="1sp"
                 android:autoSizeTextType="uniform"
-                android:gravity="center_vertical"
+                android:gravity="center"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="0"
                 android:textColor="#34D399"
-                android:textSize="16sp"
+                android:textSize="19sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:includeFontPadding="false"
                 android:maxLines="1"
                 android:text="LOGINS"
                 android:textColor="#94A3B8"
-                android:textSize="8.5sp"
+                android:textSize="9.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
