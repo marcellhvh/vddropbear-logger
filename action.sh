@@ -32,7 +32,7 @@ is_our_pid() {
 }
 
 echo "=========================================="
-echo " VD Dropbear Auth Logger v1.0.2 (APatch/KSU/Magisk)"
+echo " VD Dropbear Auth Logger v1.0.3 (APatch/KSU/Magisk)"
 echo "=========================================="
 WPID=$(tr -cd '0-9' < "$PID_FILE" 2>/dev/null)
 if is_our_pid "$WPID" "service.sh"; then
@@ -69,7 +69,7 @@ fi
 SYNC_STATE="STOPPED"
 if [ -f "$SYNC_PID_FILE" ]; then
     _sp=$(tr -cd '0-9' < "$SYNC_PID_FILE" 2>/dev/null)
-    if is_our_pid "$_sp" "sync-cache.sh" || is_our_pid "$_sp" "vddropbear"; then
+    if is_our_pid "$_sp" "sync-cache.sh"; then
         SYNC_STATE="RUNNING (PID $_sp, every ${CFG_IV}s)"
     fi
 fi

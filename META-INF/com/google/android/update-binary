@@ -35,6 +35,7 @@ date '+%Y-%m-%d %H:%M:%S' > /data/adb/vddropbear-updated.flag
 chmod 600 /data/adb/vddropbear-updated.flag
 
 # Preserve armed kill-switch state across installs/upgrades; clear any stale pending shutdown
+rmdir /data/adb/vddropbear-agg.lock 2>/dev/null
 rm -f /data/adb/vddropbear-shutdown.pending 2>/dev/null
 [ -f /data/adb/vddropbear-stats.cache ] && [ ! -s /data/adb/vddropbear-stats.cache ] && rm -f /data/adb/vddropbear-stats.cache 2>/dev/null
 [ -f /data/adb/vddropbear-summary.cache ] && [ ! -s /data/adb/vddropbear-summary.cache ] && rm -f /data/adb/vddropbear-summary.cache 2>/dev/null
@@ -67,7 +68,7 @@ EOF
     chmod 600 /data/adb/vddropbear-settings.conf
 fi
 
-ui_print "- Installed VD Dropbear Auth Logger v1.0.2"
+ui_print "- Installed VD Dropbear Auth Logger v1.0.3"
 ui_print "- Added APatch/KSU customize.sh + hot-update support"
 ui_print "- Auto-detects BusyBox/awk & uses setuidgid for notifications"
 ui_print "- Redesigned WebUI with search, filters, pagination & error diagnostics"

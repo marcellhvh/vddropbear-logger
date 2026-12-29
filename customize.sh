@@ -1,7 +1,7 @@
 #!/system/bin/sh
 # APatch & KernelSU installer hook (APatch/KSU ignore custom META-INF update-binary)
 
-ui_print "- Installing VD Dropbear Auth Logger v1.0.2"
+ui_print "- Installing VD Dropbear Auth Logger v1.0.3"
 
 # Permissions on staged module files
 chmod 0755 "$MODPATH/service.sh" "$MODPATH/action.sh" "$MODPATH/aggregate.sh" "$MODPATH/sync-cache.sh" 2>/dev/null
@@ -34,6 +34,7 @@ if [ -d "$LIVE_MOD" ] && [ "$MODPATH" != "$LIVE_MOD" ]; then
 fi
 
 # Preserve armed kill-switch state across installs/upgrades; clear any stale pending shutdown
+rmdir /data/adb/vddropbear-agg.lock 2>/dev/null
 rm -f /data/adb/vddropbear-shutdown.pending 2>/dev/null
 [ -f /data/adb/vddropbear-stats.cache ] && [ ! -s /data/adb/vddropbear-stats.cache ] && rm -f /data/adb/vddropbear-stats.cache 2>/dev/null
 [ -f /data/adb/vddropbear-summary.cache ] && [ ! -s /data/adb/vddropbear-summary.cache ] && rm -f /data/adb/vddropbear-summary.cache 2>/dev/null

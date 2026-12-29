@@ -1333,7 +1333,7 @@
 <div id="desktopShell" aria-label="Interactive Xiaomi 14T live demo">
   <div class="ds-left">
     <div class="ds-brand">
-      <span class="ds-badge">v1.0.1 • Interactive Demo</span>
+      <span class="ds-badge">v1.0.3 • Interactive Demo</span>
       <span class="ds-badge" style="color:#6ee7b7;border-color:rgba(52,211,153,0.4);background:rgba(52,211,153,0.12);">Xiaomi 14T Frame</span>
     </div>
     <h1 class="ds-title">VD Dropbear Auth Logger</h1>
@@ -1361,7 +1361,7 @@
     </div>
     <div class="ds-links">
       <a href="https://github.com/marcellhvh/vddropbear-logger" target="_blank" rel="noopener">GitHub Repo →</a>
-      <a href="https://github.com/marcellhvh/vddropbear-logger/releases/tag/v1.0.1" target="_blank" rel="noopener">Download v1.0.1 ZIP →</a>
+      <a href="https://github.com/marcellhvh/vddropbear-logger/releases/tag/v1.0.3" target="_blank" rel="noopener">Download v1.0.3 ZIP →</a>
     </div>
   </div>
   <div class="x14t-wrap">
@@ -1961,9 +1961,17 @@
     }
     return false;
   }
-  function parseHeredoc(cmd) {
-    const m = cmd.match(/<<'__VDD_EOF__'\r?\n([\s\S]*?)__VDD_EOF__/);
-    return m ? m[1].split("\n").map(l => l.trim()).filter(l => l && !l.startsWith("#")) : [];
+  function parseBase64Write(cmd) {
+    const m = cmd.match(/printf '%s' '([^']*)' \| _dec/);
+    if (!m) return [];
+    try {
+      const bin = atob(m[1]);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes).split("\n").map(l => l.trim()).filter(l => l && !l.startsWith("#"));
+    } catch (e) {
+      return [];
+    }
   }
   function execMock(cmd) {
     const s = String(cmd || "");
@@ -2003,9 +2011,9 @@
       return out.join("\n");
     }
     if (s.includes("__IPWL_START__")) return ["__IPWL_START__", ...S.ipWl, "__IPWL_END__", "__ISPWL_START__", ...S.ispWl, "__ISPWL_END__", "__BLK_START__", ...S.blocked, "__BLK_END__"].join("\n");
-    if (s.includes("vddropbear-ip-whitelist.txt") && s.includes("__VDD_EOF__")) { S.ipWl = parseHeredoc(s); return "WRITE_OK"; }
-    if (s.includes("vddropbear-isp-whitelist.txt") && s.includes("__VDD_EOF__")) { S.ispWl = parseHeredoc(s); return "WRITE_OK"; }
-    if (s.includes("BLK_OK")) { S.blocked = parseHeredoc(s); return "BLK_OK"; }
+    if (s.includes("vddropbear-ip-whitelist.txt") && s.includes("WRITE_OK")) { S.ipWl = parseBase64Write(s); return "WRITE_OK"; }
+    if (s.includes("vddropbear-isp-whitelist.txt") && s.includes("WRITE_OK")) { S.ispWl = parseBase64Write(s); return "WRITE_OK"; }
+    if (s.includes("BLK_OK")) { S.blocked = parseBase64Write(s); return "BLK_OK"; }
     if (s.includes("UNBLK_ALL_OK")) { S.blocked = []; return "UNBLK_ALL_OK"; }
     if (s.includes("ABUSE_QUOTA=")) {
       return [
@@ -2149,7 +2157,7 @@ const ABUSE_DAILY_CAP = 800;
 const IP_WHITELIST_FILE = "/data/adb/vddropbear-ip-whitelist.txt";
 const ISP_WHITELIST_FILE = "/data/adb/vddropbear-isp-whitelist.txt";
 const BLOCKED_IPS_FILE = "/data/adb/vddropbear-blocked-ips.txt";
-const LOCK_DIR = "/data/adb/vddropbear-agg.lock";
+const LOCK_DIR = "/dev/.vddropbear-agg.lock";
 const PROG_FILE = "/data/adb/vddropbear-agg.progress";
 const BG_ERR_FILE = "/data/adb/vddropbear-agg.bgerr";
 const LARGE_DELTA_BYTES = 524288;
@@ -2832,7 +2840,7 @@ async function loadSettingsStatus() {
       _sp=$(tr -cd '0-9' < "${SYNC_PID_FILE}" 2>/dev/null)
       if [ -n "$_sp" ] && [ -d "/proc/$_sp" ]; then
         _scmd=$(tr '\\000' ' ' < "/proc/$_sp/cmdline" 2>/dev/null)
-        case "$_scmd" in *sync-cache.sh*|*vddropbear*) SPID="$_sp" ;; esac
+        case "$_scmd" in *sync-cache.sh*) SPID="$_sp" ;; esac
       fi
     fi
     echo "SPID=$SPID"
@@ -3107,9 +3115,15 @@ function isValidIpStr(ip) {
 
 function sanitizeIspEntry(s) {
   return String(s == null ? "" : s)
-    .replace(/[\r\n|'"`$\\]/g, "")
+    .replace(/[^A-Za-z0-9 .,_()/:+-]/g, "")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, 80);
+}
+
+function canonIpJs(ip) {
+  const s = String(ip || "").trim();
+  return /^::ffff:\d{1,3}(\.\d{1,3}){3}$/i.test(s) ? s.slice(7) : s;
 }
 
 async function loadSecurityLists() {
@@ -3178,11 +3192,25 @@ function renderSecurityLists() {
 
 async function writeLinesFile(path, lines) {
   const body = lines.map(l => String(l)).join("\n") + (lines.length ? "\n" : "");
+  const bytes = new TextEncoder().encode(body);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  const b64 = btoa(bin);
   const cmd = `
+    export PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/system/bin:/system/xbin:$PATH
     _tmp="${path}.tmp.$$"
-    cat > "$_tmp" <<'__VDD_EOF__'
-${body}__VDD_EOF__
-    mv -f "$_tmp" "${path}" && chmod 600 "${path}" && echo WRITE_OK
+    _dec() {
+      for _b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
+        [ -x "$_b" ] && { "$_b" base64 -d; return $?; }
+      done
+      base64 -d
+    }
+    if printf '%s' '${b64}' | _dec > "$_tmp" 2>/dev/null; then
+      mv -f "$_tmp" "${path}" && chmod 600 "${path}" && echo WRITE_OK
+    else
+      rm -f "$_tmp" 2>/dev/null
+      echo WRITE_FAIL
+    fi
   `;
   const res = await execRoot(cmd, 8000);
   return res.errno === 0 && (res.stdout || "").includes("WRITE_OK");
@@ -3247,6 +3275,7 @@ async function removeIspWhitelist(idx) {
 }
 
 async function toggleBlockIp(ip) {
+  ip = canonIpJs(ip);
   if (!isValidIpStr(ip)) { showToast("Invalid IP address"); return; }
   if (isPrivateIp(ip)) { showToast("Refusing to block private/LAN IP"); return; }
   const isBlk = blockedIpsSet.has(ip);
@@ -3255,23 +3284,36 @@ async function toggleBlockIp(ip) {
     return;
   }
   const isV6 = ip.includes(":");
-  const tool = isV6 ? "ip6tables" : "iptables";
+  const toolBin = isV6
+    ? `[ -x /system/bin/ip6tables ] && T="/system/bin/ip6tables -w 5" || T="ip6tables -w 5"`
+    : `[ -x /system/bin/iptables ] && T="/system/bin/iptables -w 5" || T="iptables -w 5"`;
   const fwCmd = isBlk
-    ? `while ${tool} -D INPUT -s "${ip}" -j DROP 2>/dev/null; do :; done; while ${tool} -D OUTPUT -d "${ip}" -j DROP 2>/dev/null; do :; done`
-    : `${tool} -C INPUT -s "${ip}" -j DROP 2>/dev/null || ${tool} -I INPUT -s "${ip}" -j DROP 2>/dev/null; ${tool} -C OUTPUT -d "${ip}" -j DROP 2>/dev/null || ${tool} -I OUTPUT -d "${ip}" -j DROP 2>/dev/null`;
+    ? `${toolBin}; while $T -D INPUT -s "${ip}" -j DROP 2>/dev/null; do :; done; while $T -D OUTPUT -d "${ip}" -j DROP 2>/dev/null; do :; done; _fw_rc=0`
+    : `${toolBin}; _fw_rc=0; ($T -C INPUT -s "${ip}" -j DROP 2>/dev/null || $T -I INPUT -s "${ip}" -j DROP 2>/dev/null) || _fw_rc=1; ($T -C OUTPUT -d "${ip}" -j DROP 2>/dev/null || $T -I OUTPUT -d "${ip}" -j DROP 2>/dev/null) || _fw_rc=1`;
   const next = isBlk ? Array.from(blockedIpsSet).filter(x => x !== ip) : Array.from(blockedIpsSet).concat([ip]);
   const body = next.join("\n") + (next.length ? "\n" : "");
+  const b64 = btoa(body);
   const cmd = `
     export PATH=/system/bin:/system/xbin:/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
     ${fwCmd}
+    if [ "$_fw_rc" -ne 0 ]; then echo "BLK_FW_FAIL"; exit 0; fi
+    _dec() {
+      for _b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
+        [ -x "$_b" ] && { "$_b" base64 -d; return $?; }
+      done
+      base64 -d
+    }
     _tmp="${BLOCKED_IPS_FILE}.tmp.$$"
-    cat > "$_tmp" <<'__VDD_EOF__'
-${body}__VDD_EOF__
-    mv -f "$_tmp" "${BLOCKED_IPS_FILE}" && chmod 600 "${BLOCKED_IPS_FILE}" && echo BLK_OK
+    if printf '%s' '${b64}' | _dec > "$_tmp" 2>/dev/null; then
+      mv -f "$_tmp" "${BLOCKED_IPS_FILE}" && chmod 600 "${BLOCKED_IPS_FILE}" && echo BLK_OK
+    else
+      rm -f "$_tmp" 2>/dev/null
+      echo BLK_FAIL
+    fi
   `;
-  const res = await execRoot(cmd, 8000);
+  const res = await execRoot(cmd, 10000);
   if (res.errno !== 0 || !(res.stdout || "").includes("BLK_OK")) {
-    showToast("Firewall update failed");
+    showToast((res.stdout || "").includes("BLK_FW_FAIL") ? "iptables/ip6tables rejected rule" : "Firewall update failed");
     return;
   }
   if (isBlk) blockedIpsSet.delete(ip);
@@ -3390,18 +3432,36 @@ async function queryAbuseIp(ip) {
     KEY=$(tr -cd 'A-Za-z0-9_-' < "${ABUSE_KEY_FILE}" 2>/dev/null)
     if [ -z "$KEY" ]; then echo "NO_KEY"; exit 0; fi
     _err="/data/adb/vddropbear-abuse.err.$$"
-    if command -v curl >/dev/null 2>&1; then
-      _body=$(curl -sS -m 10 -G -H "Key: $KEY" -H "Accept: application/json" -w "\\n__HTTP_CODE__:%{http_code}" "${url}" 2>"$_err")
-      _rc=$?
-      rm -f "$_err" 2>/dev/null
-      if [ "$_rc" -eq 0 ]; then printf '%s\\n' "$_body"; exit 0; fi
-      echo "HTTP_ERR|curl exit $_rc"
-      exit 0
-    fi
     BB=""
     for _b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
       [ -x "$_b" ] && BB="$_b" && break
     done
+    CURL_BIN=""
+    CA_ARG=""
+    RES_ARG=""
+    if [ -x "/data/adb/modules/vddropbear-logger/bin/curl" ]; then
+      CURL_BIN="/data/adb/modules/vddropbear-logger/bin/curl"
+      [ -s "/data/adb/modules/vddropbear-logger/bin/cacert.pem" ] && CA_ARG="--cacert /data/adb/modules/vddropbear-logger/bin/cacert.pem"
+      if [ -n "$BB" ]; then
+        _rip=$("$BB" nslookup api.abuseipdb.com 2>/dev/null | "$BB" awk '/^Address/{a=$NF; if (a ~ /^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$/) { print a; exit }}')
+        [ -n "$_rip" ] && RES_ARG="--resolve api.abuseipdb.com:443:$_rip"
+      fi
+    elif command -v curl >/dev/null 2>&1; then
+      CURL_BIN="$(command -v curl)"
+    fi
+    if [ -n "$CURL_BIN" ]; then
+      _body=$("$CURL_BIN" -sS -m 10 $CA_ARG $RES_ARG -G -H "Key: $KEY" -H "Accept: application/json" -w "\\n__HTTP_CODE__:%{http_code}" "${url}" 2>"$_err")
+      _rc=$?
+      if [ "$_rc" -eq 0 ] && [ -n "$_body" ]; then
+        rm -f "$_err" 2>/dev/null
+        printf '%s\\n' "$_body"
+        exit 0
+      fi
+      _emsg=$(tr '\\r\\n' ' ' < "$_err" 2>/dev/null)
+      rm -f "$_err" 2>/dev/null
+      echo "HTTP_ERR|\${_emsg:-curl exit $_rc}"
+      exit 0
+    fi
     if [ -n "$BB" ]; then
       _body=$("$BB" wget -q -O - -T 10 --no-check-certificate --header="Key: $KEY" --header="Accept: application/json" "${url}" 2>"$_err")
       _rc=$?
@@ -3571,18 +3631,36 @@ async function submitAbuseReport(ip) {
     KEY=$(tr -cd 'A-Za-z0-9_-' < "${ABUSE_KEY_FILE}" 2>/dev/null)
     if [ -z "$KEY" ]; then echo "NO_KEY"; exit 0; fi
     _err="/data/adb/vddropbear-abuse.err.$$"
-    if command -v curl >/dev/null 2>&1; then
-      _body=$(curl -sS -m 10 -X POST -H "Key: $KEY" -H "Accept: application/json" --data "${postData}" -w "\\n__HTTP_CODE__:%{http_code}" "${url}" 2>"$_err")
-      _rc=$?
-      rm -f "$_err" 2>/dev/null
-      if [ "$_rc" -eq 0 ]; then printf '%s\\n' "$_body"; exit 0; fi
-      echo "HTTP_ERR|curl exit $_rc"
-      exit 0
-    fi
     BB=""
     for _b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
       [ -x "$_b" ] && BB="$_b" && break
     done
+    CURL_BIN=""
+    CA_ARG=""
+    RES_ARG=""
+    if [ -x "/data/adb/modules/vddropbear-logger/bin/curl" ]; then
+      CURL_BIN="/data/adb/modules/vddropbear-logger/bin/curl"
+      [ -s "/data/adb/modules/vddropbear-logger/bin/cacert.pem" ] && CA_ARG="--cacert /data/adb/modules/vddropbear-logger/bin/cacert.pem"
+      if [ -n "$BB" ]; then
+        _rip=$("$BB" nslookup api.abuseipdb.com 2>/dev/null | "$BB" awk '/^Address/{a=$NF; if (a ~ /^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$/) { print a; exit }}')
+        [ -n "$_rip" ] && RES_ARG="--resolve api.abuseipdb.com:443:$_rip"
+      fi
+    elif command -v curl >/dev/null 2>&1; then
+      CURL_BIN="$(command -v curl)"
+    fi
+    if [ -n "$CURL_BIN" ]; then
+      _body=$("$CURL_BIN" -sS -m 10 $CA_ARG $RES_ARG -X POST -H "Key: $KEY" -H "Accept: application/json" --data "${postData}" -w "\\n__HTTP_CODE__:%{http_code}" "${url}" 2>"$_err")
+      _rc=$?
+      if [ "$_rc" -eq 0 ] && [ -n "$_body" ]; then
+        rm -f "$_err" 2>/dev/null
+        printf '%s\\n' "$_body"
+        exit 0
+      fi
+      _emsg=$(tr '\\r\\n' ' ' < "$_err" 2>/dev/null)
+      rm -f "$_err" 2>/dev/null
+      echo "HTTP_ERR|\${_emsg:-curl exit $_rc}"
+      exit 0
+    fi
     if [ -n "$BB" ]; then
       _body=$("$BB" wget -q -O - -T 10 --no-check-certificate --header="Key: $KEY" --header="Accept: application/json" --post-data="${postData}" "${url}" 2>"$_err")
       _rc=$?

@@ -133,12 +133,55 @@ log_offending_ip() {
     sync
 }
 
+run_awk_svc() {
+    if [ -n "$BB" ]; then
+        "$BB" awk "$@"
+    elif command -v awk >/dev/null 2>&1; then
+        awk "$@"
+    else
+        toybox awk "$@"
+    fi
+}
+
+ipt4() {
+    if [ -x /system/bin/iptables ]; then /system/bin/iptables -w 5 "$@"; else iptables -w 5 "$@"; fi
+}
+
+ipt6() {
+    if [ -x /system/bin/ip6tables ]; then /system/bin/ip6tables -w 5 "$@"; else ip6tables -w 5 "$@"; fi
+}
+
+canon_ip() {
+    _cip="$1"
+    case "$_cip" in
+        ::[fF][fF][fF][fF]:*.*) printf '%s' "${_cip#::????:}" ;;
+        *) printf '%s' "$_cip" ;;
+    esac
+}
+
 is_real_login_line() {
     case "$1" in
         *"Exit before auth"*|*"Login attempt for nonexistent user"*|*"Bad password attempt"*|*"Bad PAM password"*|*"Exit ("*)
             return 1
             ;;
-        *"Password auth succeeded for "*|*"Pubkey auth succeeded for "*)
+    esac
+    # Strip leading "[YYYY-MM-DD HH:MM:SS] " timestamp and Dropbear "[pid] Mon DD HH:MM:SS " prefix if present
+    _msg="$1"
+    case "$_msg" in
+        \[[0-9][0-9][0-9][0-9]-*\]\ *) _msg="${_msg#*] }" ;;
+    esac
+    case "$_msg" in
+        \[[0-9]*\]\ [A-Z][a-z][a-z]\ *)
+            _msg="${_msg#*] }"
+            _msg="${_msg#* }"
+            case "$_msg" in " "*) _msg="${_msg# }" ;; esac
+            _msg="${_msg#* }"
+            _msg="${_msg#* }"
+            ;;
+        dropbear\[*\]:\ *) _msg="${_msg#*: }" ;;
+    esac
+    case "$_msg" in
+        "Password auth succeeded for "*|"Pubkey auth succeeded for "*|"PAM password auth succeeded for "*|"Auth succeeded with blank password for "*)
             return 0
             ;;
         *)
@@ -151,7 +194,7 @@ count_logins() {
     if [ -s "$AUTH_LOG" ]; then
         _c=$(run_awk_svc '
             index($0, "Exit before auth") > 0 || index($0, "Login attempt for nonexistent user") > 0 || index($0, "Bad password attempt") > 0 || index($0, "Bad PAM password") > 0 || index($0, "Exit (") > 0 { next }
-            index($0, "Password auth succeeded for ") > 0 || index($0, "Pubkey auth succeeded for ") > 0 { n++ }
+            index($0, "Password auth succeeded for ") > 0 || index($0, "Pubkey auth succeeded for ") > 0 || index($0, "PAM password auth succeeded for ") > 0 || index($0, "Auth succeeded with blank password for ") > 0 { n++ }
             END { print n + 0 }
         ' "$AUTH_LOG" 2>/dev/null)
         _c=$(printf '%s' "$_c" | tr -cd '0-9')
@@ -179,14 +222,35 @@ is_private_ip() {
 
 extract_ip() {
     _s="$1"
+    _is_peer=0
     _after=""
-    case "$_s" in
-        *"Exit before auth from "*)
-            # For Exit before auth, real peer IP comes BEFORE attacker-controlled "(user '...')"
-            _after="${_s#*Exit before auth from }"
+    # Strip optional timestamp & Dropbear PID header so attacker usernames can never match line prefixes
+    _body="$_s"
+    case "$_body" in
+        \[[0-9][0-9][0-9][0-9]-*\]\ *) _body="${_body#*] }" ;;
+    esac
+    case "$_body" in
+        \[[0-9]*\]\ [A-Z][a-z][a-z]\ *)
+            _body="${_body#*] }"
+            _body="${_body#* }"
+            case "$_body" in " "*) _body="${_body# }" ;; esac
+            _body="${_body#* }"
+            _body="${_body#* }"
+            ;;
+        dropbear\[*\]:\ *) _body="${_body#*: }" ;;
+    esac
+    case "$_body" in
+        "Exit before auth from "*)
+            _after="${_body#Exit before auth from }"
+            _is_peer=1
+            ;;
+        "Child connection from "*)
+            _after="${_body#Child connection from }"
+            _is_peer=1
             ;;
         *"from "*)
-            _after="${_s##*from }"
+            _after="${_body##*from }"
+            _is_peer=1
             ;;
     esac
     if [ -n "$_after" ]; then
@@ -197,17 +261,15 @@ extract_ip() {
                 *) break ;;
             esac
         done
-        # Strip trailing delimiters without mangling valid IPv6 "::"
+        # Strip trailing delimiters around <ip:port>: without mangling valid IPv6 "::"
         while [ -n "$_tok" ]; do
             case "$_tok" in
                 *\>|*,|*\;|*\)) _tok="${_tok%?}" ;;
+                *::) break ;;
+                *:) _tok="${_tok%:}" ;;
                 *) break ;;
             esac
         done
-        case "$_tok" in
-            *::) ;;
-            *:) _tok="${_tok%:}" ;;
-        esac
         case "$_tok" in
             \[*\]:*)
                 _tok="${_tok#\[}"
@@ -221,13 +283,15 @@ extract_ip() {
                 _colons=$(printf '%s' "$_tok" | tr -cd ':' | wc -c | tr -cd '0-9')
                 _port="${_tok##*:}"
                 _head_ip="${_tok%:*}"
+                _port_ok=0
+                case "$_port" in
+                    ''|*[!0-9]*) _port_ok=0 ;;
+                    *) [ "$_port" -ge 1 ] && [ "$_port" -le 65535 ] 2>/dev/null && _port_ok=1 ;;
+                esac
                 _is_v4m=0
                 case "$_head_ip" in *.*) _is_v4m=1 ;; esac
-                if [ "${_colons:-0}" -eq 1 ] || [ "${_colons:-0}" -ge 8 ] || [ "$_is_v4m" -eq 1 ]; then
-                    case "$_port" in
-                        ''|*[!0-9]*) _out_ip="$_tok" ;;
-                        *) _out_ip="$_head_ip" ;;
-                    esac
+                if [ "$_port_ok" -eq 1 ] && { [ "${_colons:-0}" -eq 1 ] || [ "${_colons:-0}" -ge 8 ] || [ "$_is_v4m" -eq 1 ] || [ "$_is_peer" -eq 1 ]; }; then
+                    _out_ip="$_head_ip"
                 else
                     _out_ip="$_tok"
                 fi
@@ -236,6 +300,7 @@ extract_ip() {
                 _out_ip="$_tok"
                 ;;
         esac
+        _out_ip=$(canon_ip "$_out_ip")
         # Validate characters (strict IPv4/IPv6 charset only)
         case "$_out_ip" in
             ''|*[!0-9a-fA-F.:]*) ;;
@@ -324,15 +389,7 @@ resolve_country() {
     fi
 }
 
-run_awk_svc() {
-    if [ -n "$BB" ]; then
-        "$BB" awk "$@"
-    elif command -v awk >/dev/null 2>&1; then
-        awk "$@"
-    else
-        toybox awk "$@"
-    fi
-}
+# (duplicate run_awk_svc removed; defined above count_logins)
 
 abuse_has_ip() {
     [ -s "$ABUSE_CACHE_FILE" ] || return 1
@@ -413,6 +470,17 @@ autoscan_abuse_ip() {
         abuse_lock_release
         return 0
     fi
+    # Cap concurrent AbuseIPDB autoscan workers at 3 to prevent fork storms
+    _act_cnt=0
+    [ -s "$ABUSE_INFLIGHT_FILE" ] && _act_cnt=$(wc -l < "$ABUSE_INFLIGHT_FILE" 2>/dev/null | tr -cd '0-9')
+    if [ "${_act_cnt:-0}" -ge 3 ]; then
+        abuse_lock_release
+        return 0
+    fi
+    # Reserve daily quota slot atomically before HTTP request so bursts cannot exceed ABUSE_DAILY_CAP
+    _qcnt=$((_qcnt + 1))
+    printf '%s|%s\n' "$_today" "$_qcnt" > "$ABUSE_QUOTA_FILE"
+    chmod 600 "$ABUSE_QUOTA_FILE" 2>/dev/null
     printf '%s\n' "$_ip" >> "$ABUSE_INFLIGHT_FILE" 2>/dev/null
     chmod 600 "$ABUSE_INFLIGHT_FILE" 2>/dev/null
     abuse_lock_release
@@ -558,18 +626,6 @@ autoscan_abuse_ip() {
     if [ "$_ok" -eq 1 ] && printf '%s\n' "$_rec" >> "$_tmp" 2>/dev/null; then
         mv -f "$_tmp" "$ABUSE_CACHE_FILE" 2>/dev/null
         chmod 600 "$ABUSE_CACHE_FILE" 2>/dev/null
-        _today=$(date '+%Y-%m-%d' 2>/dev/null)
-        _qcnt=0
-        if [ -s "$ABUSE_QUOTA_FILE" ]; then
-            _qline=$(head -n 1 "$ABUSE_QUOTA_FILE" 2>/dev/null)
-            _qday="${_qline%%|*}"
-            _qraw="${_qline#*|}"
-            case "$_qraw" in ''|*[!0-9]*) _qraw=0 ;; esac
-            [ "$_qday" = "$_today" ] && _qcnt="$_qraw"
-        fi
-        _qcnt=$((_qcnt + 1))
-        printf '%s|%s\n' "$_today" "$_qcnt" > "$ABUSE_QUOTA_FILE"
-        chmod 600 "$ABUSE_QUOTA_FILE" 2>/dev/null
     else
         rm -f "$_tmp" 2>/dev/null
     fi
@@ -648,17 +704,18 @@ cut_wifi_and_delayed_shutdown() {
     _ts=$(date '+%Y-%m-%d %H:%M:%S')
 
     killall -9 vddropbear 2>/dev/null
-    iptables -I INPUT -p tcp --dport 22 -j DROP 2>/dev/null
-    ip6tables -I INPUT -p tcp --dport 22 -j DROP 2>/dev/null
+    ipt4 -I INPUT -p tcp --dport 22 -j DROP 2>/dev/null
+    ipt6 -I INPUT -p tcp --dport 22 -j DROP 2>/dev/null
     if [ -n "$_ip" ]; then
-        case "$_ip" in
+        _cip=$(canon_ip "$_ip")
+        case "$_cip" in
             *:*)
-                ip6tables -I INPUT -s "$_ip" -j DROP 2>/dev/null
-                ip6tables -I OUTPUT -d "$_ip" -j DROP 2>/dev/null
+                ipt6 -I INPUT -s "$_cip" -j DROP 2>/dev/null
+                ipt6 -I OUTPUT -d "$_cip" -j DROP 2>/dev/null
                 ;;
             *)
-                iptables -I INPUT -s "$_ip" -j DROP 2>/dev/null
-                iptables -I OUTPUT -d "$_ip" -j DROP 2>/dev/null
+                ipt4 -I INPUT -s "$_cip" -j DROP 2>/dev/null
+                ipt4 -I OUTPUT -d "$_cip" -j DROP 2>/dev/null
                 ;;
         esac
     fi
@@ -832,18 +889,22 @@ restore_blocked_ips() {
         case "$_bip" in
             ""|\#*|*[!0-9a-fA-F.:]*) continue ;;
         esac
+        _bip=$(canon_ip "$_bip")
         is_private_ip "$_bip" && continue
+        _brc=1
         case "$_bip" in
             *:*)
-                ip6tables -C INPUT -s "$_bip" -j DROP 2>/dev/null || ip6tables -I INPUT -s "$_bip" -j DROP 2>/dev/null
-                ip6tables -C OUTPUT -d "$_bip" -j DROP 2>/dev/null || ip6tables -I OUTPUT -d "$_bip" -j DROP 2>/dev/null
+                ipt6 -C INPUT -s "$_bip" -j DROP 2>/dev/null || ipt6 -I INPUT -s "$_bip" -j DROP 2>/dev/null
+                _brc=$?
+                ipt6 -C OUTPUT -d "$_bip" -j DROP 2>/dev/null || ipt6 -I OUTPUT -d "$_bip" -j DROP 2>/dev/null
                 ;;
             *)
-                iptables -C INPUT -s "$_bip" -j DROP 2>/dev/null || iptables -I INPUT -s "$_bip" -j DROP 2>/dev/null
-                iptables -C OUTPUT -d "$_bip" -j DROP 2>/dev/null || iptables -I OUTPUT -d "$_bip" -j DROP 2>/dev/null
+                ipt4 -C INPUT -s "$_bip" -j DROP 2>/dev/null || ipt4 -I INPUT -s "$_bip" -j DROP 2>/dev/null
+                _brc=$?
+                ipt4 -C OUTPUT -d "$_bip" -j DROP 2>/dev/null || ipt4 -I OUTPUT -d "$_bip" -j DROP 2>/dev/null
                 ;;
         esac
-        _restored=$((_restored + 1))
+        [ "$_brc" -eq 0 ] && _restored=$((_restored + 1))
     done < "$BLOCKED_IPS_FILE"
     [ "$_restored" -gt 0 ] && printf '[%s] RESTORED_BLOCKED_IPS count=%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$_restored" >> "$DBG_LOG"
 }
@@ -859,7 +920,7 @@ restore_blocked_ips() {
 
     ARM_STATE="DISARMED"
     [ -f "$ARM_FLAG" ] && ARM_STATE="ARMED"
-    printf '[%s] WATCHER_STARTED v1.0.2 bb=%s killswitch=%s delay=%ss baseline=%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "${BB:-none}" "$ARM_STATE" "$(cat "$DELAY_FILE" 2>/dev/null)" "$(tr -cd '0-9' < "$BASELINE_FILE" 2>/dev/null)" >> "$DBG_LOG"
+    printf '[%s] WATCHER_STARTED v1.0.3 bb=%s killswitch=%s delay=%ss baseline=%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "${BB:-none}" "$ARM_STATE" "$(cat "$DELAY_FILE" 2>/dev/null)" "$(tr -cd '0-9' < "$BASELINE_FILE" 2>/dev/null)" >> "$DBG_LOG"
 
     # Load caching/sync settings
     CFG_CACHE=1
@@ -939,6 +1000,7 @@ restore_blocked_ips() {
             *"Child connection from"*|\
             *"Password auth succeeded for "*|\
             *"Pubkey auth succeeded for "*|\
+            *"Auth succeeded with blank password for "*|\
             *"Bad password attempt"*|\
             *"Bad PAM password"*|\
             *"Login attempt for nonexistent user"*|\
@@ -950,8 +1012,19 @@ restore_blocked_ips() {
                 TS=$(date '+%Y-%m-%d %H:%M:%S')
                 printf '[%s] %s\n' "$TS" "$line" >> "$AUTH_LOG"
 
-                case "$line" in
-                    *"Child connection from"*)
+                _lbody="$line"
+                case "$_lbody" in
+                    \[[0-9]*\]\ [A-Z][a-z][a-z]\ *)
+                        _lbody="${_lbody#*] }"
+                        _lbody="${_lbody#* }"
+                        case "$_lbody" in " "*) _lbody="${_lbody# }" ;; esac
+                        _lbody="${_lbody#* }"
+                        _lbody="${_lbody#* }"
+                        ;;
+                    dropbear\[*\]:\ *) _lbody="${_lbody#*: }" ;;
+                esac
+                case "$_lbody" in
+                    "Child connection from "*)
                         if [ -s "$ABUSE_KEY_FILE" ] && [ -s "$SETTINGS_FILE" ] && grep -qx 'ABUSE_AUTOSCAN=1' "$SETTINGS_FILE" 2>/dev/null; then
                             _conn_ip=$(extract_ip "$line")
                             if [ -n "$_conn_ip" ] && ! is_private_ip "$_conn_ip"; then
@@ -963,25 +1036,34 @@ restore_blocked_ips() {
                         if is_real_login_line "$line"; then
                             IP=$(extract_ip "$line")
                             USR=$(extract_user "$line")
-                            LOC=$(resolve_country "$IP")
                             NOTIF_SEQ=$((NOTIF_SEQ + 1))
 
-                            CUR_LOGINS=$(count_logins)
+                            # Fast-path: check exact IP / LAN whitelist BEFORE slow GeoIP lookup
                             if [ -f "$ARM_FLAG" ]; then
-                                if is_whitelisted "$IP" "$LOC"; then
-                                    echo "$CUR_LOGINS" > "$BASELINE_FILE"
+                                if is_private_ip "$IP" || { [ -n "$IP" ] && [ -s "$IP_WHITELIST_FILE" ] && grep -qxF "$IP" "$IP_WHITELIST_FILE" 2>/dev/null; }; then
+                                    LOC=$(resolve_country "$IP")
                                     log_offending_ip "$TS" "WHITELISTED_OK" "$IP" "${USR:-root}" "$LOC"
-                                    printf '[%s] OK_WHITELISTED cur=%s ip=%s usr=%s loc=%s\n' "$TS" "$CUR_LOGINS" "$IP" "$USR" "$LOC" >> "$DBG_LOG"
+                                    printf '[%s] OK_WHITELISTED_FAST ip=%s usr=%s loc=%s\n' "$TS" "$IP" "$USR" "$LOC" >> "$DBG_LOG"
                                     send_push "SSH Login Succeeded (${USR:-root})" "IP: ${IP:-unknown} | $LOC" "vddb_ok_$NOTIF_SEQ"
+                                    count_logins > "$BASELINE_FILE"
                                 else
-                                    send_push "ALERT: Wi-Fi Cut & Shutdown (${USR:-root})" "IP: ${IP:-unknown} | $LOC" "vddb_alert_$NOTIF_SEQ"
-                                    cut_wifi_and_delayed_shutdown "$IP" "${USR:-root}" "$LOC"
+                                    LOC=$(resolve_country "$IP")
+                                    if is_whitelisted "$IP" "$LOC"; then
+                                        log_offending_ip "$TS" "WHITELISTED_OK" "$IP" "${USR:-root}" "$LOC"
+                                        printf '[%s] OK_WHITELISTED ip=%s usr=%s loc=%s\n' "$TS" "$IP" "$USR" "$LOC" >> "$DBG_LOG"
+                                        send_push "SSH Login Succeeded (${USR:-root})" "IP: ${IP:-unknown} | $LOC" "vddb_ok_$NOTIF_SEQ"
+                                        count_logins > "$BASELINE_FILE"
+                                    else
+                                        send_push "ALERT: Wi-Fi Cut & Shutdown (${USR:-root})" "IP: ${IP:-unknown} | $LOC" "vddb_alert_$NOTIF_SEQ"
+                                        cut_wifi_and_delayed_shutdown "$IP" "${USR:-root}" "$LOC"
+                                    fi
                                 fi
                             else
-                                echo "$CUR_LOGINS" > "$BASELINE_FILE"
+                                LOC=$(resolve_country "$IP")
                                 log_offending_ip "$TS" "LOGGED_DISARMED" "$IP" "${USR:-root}" "$LOC"
-                                printf '[%s] OK_DISARMED cur=%s ip=%s usr=%s loc=%s\n' "$TS" "$CUR_LOGINS" "$IP" "$USR" "$LOC" >> "$DBG_LOG"
+                                printf '[%s] OK_DISARMED ip=%s usr=%s loc=%s\n' "$TS" "$IP" "$USR" "$LOC" >> "$DBG_LOG"
                                 send_push "SSH Login Succeeded (${USR:-root})" "IP: ${IP:-unknown} | $LOC" "vddb_ok_$NOTIF_SEQ"
+                                count_logins > "$BASELINE_FILE"
                             fi
                         fi
                         ;;

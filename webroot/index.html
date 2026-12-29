@@ -1585,7 +1585,7 @@ const ABUSE_DAILY_CAP = 800;
 const IP_WHITELIST_FILE = "/data/adb/vddropbear-ip-whitelist.txt";
 const ISP_WHITELIST_FILE = "/data/adb/vddropbear-isp-whitelist.txt";
 const BLOCKED_IPS_FILE = "/data/adb/vddropbear-blocked-ips.txt";
-const LOCK_DIR = "/data/adb/vddropbear-agg.lock";
+const LOCK_DIR = "/dev/.vddropbear-agg.lock";
 const PROG_FILE = "/data/adb/vddropbear-agg.progress";
 const BG_ERR_FILE = "/data/adb/vddropbear-agg.bgerr";
 const LARGE_DELTA_BYTES = 524288;
@@ -2268,7 +2268,7 @@ async function loadSettingsStatus() {
       _sp=$(tr -cd '0-9' < "${SYNC_PID_FILE}" 2>/dev/null)
       if [ -n "$_sp" ] && [ -d "/proc/$_sp" ]; then
         _scmd=$(tr '\\000' ' ' < "/proc/$_sp/cmdline" 2>/dev/null)
-        case "$_scmd" in *sync-cache.sh*|*vddropbear*) SPID="$_sp" ;; esac
+        case "$_scmd" in *sync-cache.sh*) SPID="$_sp" ;; esac
       fi
     fi
     echo "SPID=$SPID"
@@ -2543,9 +2543,15 @@ function isValidIpStr(ip) {
 
 function sanitizeIspEntry(s) {
   return String(s == null ? "" : s)
-    .replace(/[\r\n|'"`$\\]/g, "")
+    .replace(/[^A-Za-z0-9 .,_()/:+-]/g, "")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, 80);
+}
+
+function canonIpJs(ip) {
+  const s = String(ip || "").trim();
+  return /^::ffff:\d{1,3}(\.\d{1,3}){3}$/i.test(s) ? s.slice(7) : s;
 }
 
 async function loadSecurityLists() {
@@ -2614,11 +2620,25 @@ function renderSecurityLists() {
 
 async function writeLinesFile(path, lines) {
   const body = lines.map(l => String(l)).join("\n") + (lines.length ? "\n" : "");
+  const bytes = new TextEncoder().encode(body);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  const b64 = btoa(bin);
   const cmd = `
+    export PATH=/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:/system/bin:/system/xbin:$PATH
     _tmp="${path}.tmp.$$"
-    cat > "$_tmp" <<'__VDD_EOF__'
-${body}__VDD_EOF__
-    mv -f "$_tmp" "${path}" && chmod 600 "${path}" && echo WRITE_OK
+    _dec() {
+      for _b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
+        [ -x "$_b" ] && { "$_b" base64 -d; return $?; }
+      done
+      base64 -d
+    }
+    if printf '%s' '${b64}' | _dec > "$_tmp" 2>/dev/null; then
+      mv -f "$_tmp" "${path}" && chmod 600 "${path}" && echo WRITE_OK
+    else
+      rm -f "$_tmp" 2>/dev/null
+      echo WRITE_FAIL
+    fi
   `;
   const res = await execRoot(cmd, 8000);
   return res.errno === 0 && (res.stdout || "").includes("WRITE_OK");
@@ -2683,6 +2703,7 @@ async function removeIspWhitelist(idx) {
 }
 
 async function toggleBlockIp(ip) {
+  ip = canonIpJs(ip);
   if (!isValidIpStr(ip)) { showToast("Invalid IP address"); return; }
   if (isPrivateIp(ip)) { showToast("Refusing to block private/LAN IP"); return; }
   const isBlk = blockedIpsSet.has(ip);
@@ -2691,23 +2712,36 @@ async function toggleBlockIp(ip) {
     return;
   }
   const isV6 = ip.includes(":");
-  const tool = isV6 ? "ip6tables" : "iptables";
+  const toolBin = isV6
+    ? `[ -x /system/bin/ip6tables ] && T="/system/bin/ip6tables -w 5" || T="ip6tables -w 5"`
+    : `[ -x /system/bin/iptables ] && T="/system/bin/iptables -w 5" || T="iptables -w 5"`;
   const fwCmd = isBlk
-    ? `while ${tool} -D INPUT -s "${ip}" -j DROP 2>/dev/null; do :; done; while ${tool} -D OUTPUT -d "${ip}" -j DROP 2>/dev/null; do :; done`
-    : `${tool} -C INPUT -s "${ip}" -j DROP 2>/dev/null || ${tool} -I INPUT -s "${ip}" -j DROP 2>/dev/null; ${tool} -C OUTPUT -d "${ip}" -j DROP 2>/dev/null || ${tool} -I OUTPUT -d "${ip}" -j DROP 2>/dev/null`;
+    ? `${toolBin}; while $T -D INPUT -s "${ip}" -j DROP 2>/dev/null; do :; done; while $T -D OUTPUT -d "${ip}" -j DROP 2>/dev/null; do :; done; _fw_rc=0`
+    : `${toolBin}; _fw_rc=0; ($T -C INPUT -s "${ip}" -j DROP 2>/dev/null || $T -I INPUT -s "${ip}" -j DROP 2>/dev/null) || _fw_rc=1; ($T -C OUTPUT -d "${ip}" -j DROP 2>/dev/null || $T -I OUTPUT -d "${ip}" -j DROP 2>/dev/null) || _fw_rc=1`;
   const next = isBlk ? Array.from(blockedIpsSet).filter(x => x !== ip) : Array.from(blockedIpsSet).concat([ip]);
   const body = next.join("\n") + (next.length ? "\n" : "");
+  const b64 = btoa(body);
   const cmd = `
     export PATH=/system/bin:/system/xbin:/data/adb/ap/bin:/data/adb/ksu/bin:/data/adb/magisk:$PATH
     ${fwCmd}
+    if [ "$_fw_rc" -ne 0 ]; then echo "BLK_FW_FAIL"; exit 0; fi
+    _dec() {
+      for _b in /data/adb/ap/bin/busybox /data/adb/ksu/bin/busybox /data/adb/magisk/busybox; do
+        [ -x "$_b" ] && { "$_b" base64 -d; return $?; }
+      done
+      base64 -d
+    }
     _tmp="${BLOCKED_IPS_FILE}.tmp.$$"
-    cat > "$_tmp" <<'__VDD_EOF__'
-${body}__VDD_EOF__
-    mv -f "$_tmp" "${BLOCKED_IPS_FILE}" && chmod 600 "${BLOCKED_IPS_FILE}" && echo BLK_OK
+    if printf '%s' '${b64}' | _dec > "$_tmp" 2>/dev/null; then
+      mv -f "$_tmp" "${BLOCKED_IPS_FILE}" && chmod 600 "${BLOCKED_IPS_FILE}" && echo BLK_OK
+    else
+      rm -f "$_tmp" 2>/dev/null
+      echo BLK_FAIL
+    fi
   `;
-  const res = await execRoot(cmd, 8000);
+  const res = await execRoot(cmd, 10000);
   if (res.errno !== 0 || !(res.stdout || "").includes("BLK_OK")) {
-    showToast("Firewall update failed");
+    showToast((res.stdout || "").includes("BLK_FW_FAIL") ? "iptables/ip6tables rejected rule" : "Firewall update failed");
     return;
   }
   if (isBlk) blockedIpsSet.delete(ip);

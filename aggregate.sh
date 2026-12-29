@@ -80,7 +80,7 @@ case "$0" in */*) MODDIR=${0%/*} ;; *) MODDIR=. ;; esac
 AUTH_LOG="/data/adb/vddropbear-auth.log"
 CACHE_FILE="/data/adb/vddropbear-stats.cache"
 SUMMARY_FILE="/data/adb/vddropbear-summary.cache"
-LOCK_DIR="/data/adb/vddropbear-agg.lock"
+LOCK_DIR="/dev/.vddropbear-agg.lock"
 PROG_FILE="/data/adb/vddropbear-agg.progress"
 GEO_CACHE_FILE="/data/adb/vddropbear-geo.cache"
 SETTINGS_FILE="/data/adb/vddropbear-settings.conf"

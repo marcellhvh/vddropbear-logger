@@ -109,7 +109,7 @@ is_sync_pid() {
     [ -n "$_p" ] && [ -d "/proc/$_p" ] || return 1
     _cmd=$(tr '\000' ' ' < "/proc/$_p/cmdline" 2>/dev/null)
     case "$_cmd" in
-        *sync-cache.sh*|*vddropbear*) return 0 ;;
+        *sync-cache.sh*) return 0 ;;
         *) return 1 ;;
     esac
 }
